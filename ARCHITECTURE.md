@@ -1,0 +1,33 @@
+# Architecture Summary — Twiggy Genie
+
+This file summarizes the high-level architecture of Twiggy Genie. Full specifications and all 12 Mermaid diagrams live in [prd/05_SYSTEM_ARCHITECTURE.md](prd/05_SYSTEM_ARCHITECTURE.md).
+
+---
+
+## Core Components
+
+1. **`apps/web` (Next.js 16 + TypeScript + Tailwind + shadcn/ui)**
+   - Conversational Genie workspace (left conversation rail, center streaming chat + food cards + tool-call trace + preview confirmation controls, right live cart panel).
+   - Standard pages for Auth, Restaurant Browsing, Profile/Allergens, Order History, and SSE Live Order Tracking.
+   - Deployed on **Vercel**.
+
+2. **`apps/server` (Express 5 + TypeScript — Single Deployable Backend Process)**
+   - **Commerce REST API (`/api/*`):** Auth (Argon2id + JWT), Profile/Addresses, `POST /api/eval/token`, Restaurant/Menu search, ETA calculator, Cart management, Atomic checkout & confirmation tokens, Timestamp-driven Order Simulator + SSE stream.
+   - **Remote MCP Server (`/mcp`):** Official MCP TypeScript SDK over Streamable HTTP with per-user Bearer JWT auth, Zod input/output schemas, `structuredContent`, 8 mandatory tools + 5 supporting tools.
+   - **Genie Agent Orchestrator (`/api/chat`):** Vercel AI SDK (`ai`) + Gemini primary / Groq fallback + **`@ai-sdk/mcp` client** connecting over HTTP to `/mcp` with the user's Bearer token.
+   - Deployed on **Railway** (or **Render**).
+
+3. **`packages/shared`**
+   - Shared Zod validation schemas, canonical dietary compatibility matrix, allergen alias normalizer, Haversine ETA helpers, and canonical error codes.
+
+4. **Database (`Neon PostgreSQL` + `Prisma 7`)**
+   - 17 normalized entities preserving dataset IDs (`R001..R120`, `D0001..D3000`), exact integer paise money (`pricePaise`), single-use `order_confirmations`, atomic transactions, and persisted order status events.
+
+---
+
+## Architectural Invariants
+
+- **Protocol Parity:** Genie never bypasses `/mcp`; it uses the exact same remote MCP endpoint as external AI assistants.
+- **Deterministic Safety:** Allergen blocking, diet enforcement, budget ceilings, closed-restaurant blocking, cross-user IDOR isolation, confirmation expiry/replay, and `> ₹2,000` second confirmation live in backend TypeScript + PostgreSQL transactions.
+- **Prompt Injection Immunity:** Restaurant descriptions are isolated as untrusted data; tools never accept spoofed `userId`, arbitrary addresses, or `skip_confirmation` flags.
+- **Restart-Safe Order Simulation:** Lifecycle transitions (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) are computed deterministically from persisted database timestamps.

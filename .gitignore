@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Build & Framework Outputs
+dist/
+build/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+
+# Logs & Runtime Artifacts
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Testing & Evaluations Temporary Outputs
+coverage/
+playwright-report/
+test-results/
+.vitest/
+
+# Local Databases
+*.sqlite
+*.db
+*.db-journal
+
+# OS & IDE Files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo

@@ -1,0 +1,63 @@
+# Architectural Decision Records (DECISIONS.md)
+
+---
+
+### ADR-001: Single Deployable Backend Process for Commerce API, Agent & `/mcp`
+- **Context:** We must deliver Commerce API, remote `/mcp` Streamable HTTP server, and Genie Agent (consuming real `/mcp` tools) by Saturday, Dec 26 on free/low-cost hosting.
+- **Alternatives Considered:** (A) Three separate backend microservices (`commerce-api`, `mcp-server`, `agent-service`); (B) Single Express server (`apps/server`) with strictly separated logical modules where Genie connects to `/mcp` via real HTTP (`@ai-sdk/mcp`).
+- **Selected Approach:** Option B — Single deployable Express service (`apps/server`) with isolated module boundaries.
+- **Reasoning:** Fits free-tier PaaS container limits, avoids cross-service deployment/cold-start latency spikes, eliminates Vercel Hobby serverless streaming timeout issues, yet preserves 100% real MCP protocol execution over HTTP.
+- **Tradeoffs:** Vertical module discipline required so agent code never imports commerce internals directly (must go through `/mcp`).
+- **Approval Status:** Proposed in Phase 0 (pending user approval).
+
+---
+
+### ADR-002: Official MCP TypeScript SDK Line (`v1 @modelcontextprotocol/sdk` vs `v2 @modelcontextprotocol/server`)
+- **Context:** npm currently hosts both `@modelcontextprotocol/sdk@1.32.3` (v1) and `@modelcontextprotocol/server@2.6.0` (v2). `@ai-sdk/mcp@2.0.121` and external evaluators connect over Streamable HTTP.
+- **Alternatives Considered:** (A) `@modelcontextprotocol/sdk@1.32.3` with explicit `StreamableHTTPServerTransport`; (B) `@modelcontextprotocol/server@2.6.0` with `createMcpHandler`.
+- **Selected Approach:** Provisionally prefer `@modelcontextprotocol/sdk@1.32.3` (or verify `@modelcontextprotocol/server@2.6.0` peer compatibility with `@ai-sdk/mcp@2.0.121` and `@modelcontextprotocol/inspector@2.20.0` at Phase 2 start).
+- **Reasoning:** Broadest compatibility with current external clients and `@ai-sdk/mcp`'s `StreamableHTTPClientTransport`.
+- **Tradeoffs:** v1 is maintenance mode; easy to migrate to v2 handler later because our tool handlers wrap pure commerce services.
+- **Approval Status:** Proposed (verify peer deps in Phase 2).
+
+---
+
+### ADR-003: Stateless Per-Request Auth on `/mcp` with Optional Session Support
+- **Context:** Free-tier PaaS containers may sleep/restart, and automated judges may send stateless `POST /mcp` calls or stateful initialized sessions.
+- **Alternatives Considered:** (A) Strictly stateful in-memory `Map<sessionId, transport>`; (B) Stateless per-request HTTP handling (plus optional `Mcp-Session-Id` support) with 100% state persisted in PostgreSQL.
+- **Selected Approach:** Option B — Every HTTP request authenticates Bearer JWT and resolves state from PostgreSQL.
+- **Reasoning:** Survives container restarts cleanly and works seamlessly with both stateful clients and single-shot evaluators.
+- **Approval Status:** Proposed.
+
+---
+
+### ADR-004: Integer Paise (`pricePaise`) & Zero Delivery Fee (`₹0`)
+- **Context:** Dataset prices are integer rupees (`92..706`). Intent #13/#20/#27/#34 tests `"a dessert under 150"`, and Intent #1 tests `"under 300"`.
+- **Alternatives Considered:** (A) Add flat ₹30–₹40 delivery fee; (B) Free delivery (`deliveryFeePaise = 0`) + exact integer paise (`price * 100`).
+- **Selected Approach:** Option B (`pricePaise = price * 100`, `deliveryFeePaise = 0`).
+- **Reasoning:** Avoids floating-point rounding bugs and prevents invented fees from breaking dataset `max_total` expectations (e.g., ₹130 dessert exceeding ₹150).
+- **Approval Status:** Proposed.
+
+---
+
+### ADR-005: Timestamp-Driven Persistent Order Lifecycle Simulator
+- **Context:** `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` must survive server restarts.
+- **Alternatives Considered:** (A) In-memory `setTimeout` / `node-cron`; (B) Persisted target timestamps (`acceptedAtTarget`, etc.) computed at `place_order` and lazily synchronized on read/SSE.
+- **Selected Approach:** Option B — Timestamp-driven synchronization inside DB transactions.
+- **Reasoning:** Zero dependency on Redis/BullMQ, 100% immune to PaaS sleeps or restarts, deterministic under `SIM_TIME_SCALE` in tests.
+- **Approval Status:** Proposed.
+
+---
+
+### ADR-006: Prisma 7 Stable (`7.10.1`) Over Prisma 8 RC
+- **Context:** npm lists `prisma@7.10.1` (stable) and `8.0.0-rc.45` (release candidate).
+- **Selected Approach:** Pin Prisma `7.10.1` stable.
+- **Reasoning:** Avoid RC breaking changes during a 4-day sprint.
+- **Approval Status:** Proposed.
+
+---
+
+### ADR-007: Separate Turn Boundary for Genie Human Order Confirmation
+- **Context:** Possession of a `confirmation_id` from `preview_order` proves the cart was previewed, NOT that a human clicked/typed approval (the LLM could otherwise call `preview_order` then `place_order` in one step).
+- **Selected Approach:** External `/mcp` callers require valid `confirmation_id` (plus `high_value_confirmed: true` if `> ₹2,000`). Genie Web/Agent additionally binds `humanApprovedAt` (and `highValueApprovedAt` if `> ₹2,000`) to a subsequent user turn/UI button click.
+- **Approval Status:** Proposed.

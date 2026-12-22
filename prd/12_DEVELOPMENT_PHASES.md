@@ -1,0 +1,52 @@
+# 12 — Development Phases, Schedule & Critical Path
+
+**Start Date:** Tuesday, December 22, 2026  
+**Submission Deadline:** Saturday, December 26, 2026  
+
+---
+
+## 1. Phase Schedule & Exit Gates
+
+### Phase 0 — Research and Project Foundation (Target: Tuesday, Dec 22)
+- **Deliverables:** Dataset audit, requirements register, tech stack verification, system architecture + 12 Mermaid diagrams, DB schema, MCP contract, agent design, security & threat model, 40-intent eval strategy, UI/UX plan, tracking docs, `AGENTS.md`, `README.md`, `ARCHITECTURE.md`, `.env.example`, `.gitignore`.
+- **Exit Gate:** All Phase 0 docs exist, cross-document consistency verified, local Git commit created, user approval requested.
+
+### Phase 1 — Commerce Backend (Target: Tuesday evening → Wednesday)
+- **Tasks:** pnpm monorepo setup (`apps/server`, `apps/web`, `packages/shared`), Prisma 7 schema & Neon migration, idempotent JSON dataset seeder (`R001..R120`, `D0001..D3000`), Argon2id + JWT auth, profile/addresses CRUD, `POST /api/eval/token`, restaurant & menu search/filter APIs, Haversine + prep ETA engine, cart CRUD & versioning, deterministic guardrails, `OrderConfirmation` & atomic `place_order`, timestamp-driven persistent order simulator + SSE tracking, Vitest + Supertest integration suite.
+- **Exit Gate:** Complete ordering workflow works via authenticated backend REST APIs without any LLM, and all Layer A backend integration tests pass.
+
+### Phase 2 — Remote MCP Server (Target: Wednesday)
+- **Tasks:** Official MCP TypeScript SDK integration, Streamable HTTP transport mounted on `/mcp`, per-request Bearer auth middleware, 8 mandatory tools + 5 supporting tools with Zod input/output schemas & `structuredContent`, predictable error codes, MCP Inspector CLI + UI verification, external MCP client check.
+- **Exit Gate:** All 13 tools work over live HTTP `/mcp` against real PostgreSQL commerce services and pass MCP protocol + Inspector verification.
+
+### Phase 3 — Genie AI Agent (Target: Thursday)
+- **Tasks:** `@ai-sdk/google` + `@ai-sdk/groq` fallback, `@ai-sdk/mcp` client connecting to `/mcp`, system prompt & untrusted-data isolation, bounded tool loop (`maxSteps=8`), conversation & tool-trace persistence, streaming endpoint (`/api/chat`), multi-turn cart edits (`"make it two"`, swaps), 1-question clarification, confirmation state boundary + `> ₹2,000` second gate, error recovery.
+- **Exit Gate:** Genie completes safe, multi-turn ordering workflows through the real remote `/mcp` server without hallucinations or injection failures.
+
+### Phase 4 — Frontend and User Experience (Target: Thursday → Friday)
+- **Prerequisite:** Explicit user approval of final visual design (colors, typography, branding, motion).
+- **Tasks:** Next.js 16 + Tailwind + shadcn/ui setup, landing page, `/signup`, `/login`, `/chat` 3-pane Genie workspace (sidebar, streaming chat, food cards, tool-call trace, live cart, explicit confirm controls), `/restaurants`, `/restaurants/[id]`, `/profile`, `/orders`, `/orders/[id]` SSE tracker, Playwright smoke tests.
+- **Exit Gate:** Complete end-to-end user journeys work smoothly in browser (desktop & mobile).
+
+### Phase 5 — Security Audit & Evaluations (Target: Friday)
+- **Tasks:** Full Layer A security suite (IDOR, allergen traps, diet traps, budget traps, closed restaurants, replay/concurrency, 8 prompt injections), Layer B evaluation runner across ≥25 (target all 40) official intents, failure analysis (`evals/FAILURE_LOG.md`), bug fixes + regression tests, export final reproducible metrics.
+- **Exit Gate:** 0% allergen/diet/injection/replay violations on safety suite; reproducible Layer B results ready for `README.md`.
+
+### Phase 6 — Bonus Features (Target: Friday — ONLY if Phases 1–5 are green)
+- **Strict Priority Order:** 1. Preference memory → 2. Live tracking polish → 3. Hinglish support → 4. Voice I/O → 5. Time-of-day suggestions → 6. Group ordering → 7. Weather suggestions → 8. Optional eval/MCP playground UI.
+- **Exit Gate:** Every shipped bonus feature works cleanly without regressing P0.
+
+### Phase 7 — Deployment & Final Audit (Target: Saturday, Dec 26)
+- **Tasks:** Deploy Neon DB + migrations + seed, deploy `apps/server` (Railway/Render) + `apps/web` (Vercel), verify public `POST /api/eval/token` & `/mcp` via MCP Inspector against live URL, run production smoke tests, update `README.md`, `ARCHITECTURE.md`, `INTERVIEW_PREP.md`, push to user-approved GitHub repo, dry-run demo walkthrough.
+- **Exit Gate:** Judges can independently obtain a token from `POST /api/eval/token`, connect to `/mcp`, and use the deployed Genie web app.
+
+---
+
+## 2. Critical Path & Contingency Plan
+
+**Critical Path:** `Phase 1 (Commerce + Guardrails)` → `Phase 2 (/mcp)` → `Phase 3 (Genie Agent)` → `Phase 5 (Security + 40-Intent Evals)` → `Phase 7 (Public Deployment)`.
+
+**Schedule Risk & Contingency Rules (4-day build):**
+1. **Cut Phase 6 completely** if Phase 5 finishes later than Friday evening. Bonus features are worth ≤30 pts only on top of a rock-solid 100-pt core.
+2. **UI Scope Compression:** If time tightens on Thursday/Friday, ship a super clean, responsive `/chat`, `/login`, `/signup`, `/orders/[id]` first before polishing `/restaurants` browse cards or P3 playground.
+3. **LLM Quota Fallback:** If Gemini AI Studio hits RPM limits during 40-intent evals, switch eval runner pacing (e.g., 4–6s delay between intents) or fall back to Groq `openai/gpt-oss-120b`.

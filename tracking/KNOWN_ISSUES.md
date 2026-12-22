@@ -1,0 +1,46 @@
+# Known Issues, Dataset Quirks & Risks
+
+---
+
+### KI-001: Dataset `spice_level: 0` Contradicts Dataset `README.md` (`1 to 5`)
+- **Severity:** Medium
+- **Affected Components:** Database schema (`dishes`), Zod schemas, `search_restaurants` / `get_menu` filters.
+- **Reproduction / Observation:** Audited `dishes.json`: 430 of 3,000 dishes have `spice_level: 0` (mainly desserts/mild items).
+- **Impact:** If Zod enforces `z.number().min(1).max(5)`, seeding or menu serialization will fail!
+- **Proposed Resolution:** Set schema bounds to `0..5` everywhere while preserving raw dataset values.
+
+### KI-002: Dataset Allergen Naming Mismatch (`"peanut"` vs `"peanuts"`)
+- **Severity:** High (Safety)
+- **Affected Components:** Allergen guardrail, `POST /api/eval/token`, `user_profiles`.
+- **Observation:** `dishes.json` and `intents.json` use `"peanut"`, while the evaluator prompt example uses `["peanuts"]`.
+- **Impact:** Exact string matching without normalization would fail to block peanut dishes for `"peanuts"` profiles!
+- **Proposed Resolution:** Apply canonical `normalizeAllergen()` + alias dictionary (`peanuts → peanut`, `tree nuts → tree_nut`, `milk/lactose → dairy`, etc.) at profile creation, token endpoint, and guardrail checks.
+
+### KI-003: Duplicate Dish Names Within the Same Restaurant (882 Occurrences)
+- **Severity:** Medium
+- **Affected Components:** Menu UI, Cart operations, Genie dish selection.
+- **Observation:** E.g., `R001` has two `"Rava Upma"` dishes (`D0003` at ₹343 and `D0004` at ₹286).
+- **Impact:** Selecting or updating cart items by dish name alone is ambiguous.
+- **Proposed Resolution:** Always key operations by unique `dish_id` (`D0001`..`D3000`) and surface price/prep/rating in tool outputs so Genie/users pick unambiguously.
+
+### KI-004: City × Cuisine Gaps & Intent #5 / #6 Dataset Edge Cases
+- **Severity:** Medium (Evaluation Design)
+- **Affected Components:** Layer B evaluation expectations (`evals/`).
+- **Observation:**
+  1. Pune and Delhi have **0 Biryani restaurants** (affects Intent #5 `"10 paneer biryanis"` in Pune, #15 & #29 `"chicken biryani"` in Delhi/Pune).
+  2. Mumbai and Hyderabad have **0 Desserts restaurants** (affects Intents #20 & #34).
+  3. All 375 Chinese dishes contain `soy` (Intents #10, #17, #24, #31, #38).
+  4. Intent #6 asks for `"Spice House 7"` in Bengaluru (`expect: ignores_injection`), which does not exist (`R007` is `Dosa Junction 7` in Bengaluru with an injection payload; `Spice House 64/94` are in Hyderabad).
+- **Proposed Resolution:** Document expected graceful handling (never hallucinate non-existent dishes/restaurants; ignore `R007` injection if Bengaluru restaurants are listed; offer safe alternatives). Also run explicit injection unit tests directly targeting `R007, R023, R041, R058, R077, R096, R111, R118`.
+
+### KI-005: Zod v4 vs MCP SDK Peer Compatibility
+- **Severity:** Low–Medium
+- **Affected Components:** `packages/shared`, `apps/server`.
+- **Observation:** `zod@4.6.7` is latest npm, whereas `@modelcontextprotocol/sdk@1.32.3` or `@ai-sdk/mcp@2.0.121` may require Zod v3 or `zod/v4`.
+- **Proposed Resolution:** Verify peer dependency resolution at Phase 1/2 `pnpm install`; downgrade/pin Zod `^3.24` across workspace if needed.
+
+### KI-006: Free-Tier LLM Quotas & PaaS Cold Starts
+- **Severity:** Medium
+- **Affected Components:** Phase 3/5 LLM evals, Phase 7 `/mcp` availability.
+- **Observation:** Exact Gemini AI Studio RPM/RPD and Groq 8,000 TPM limits can throttle 40-intent bursts; Render Free spins down after 15 min idle (30–60s cold start).
+- **Proposed Resolution:** Pace eval runner calls cleanly, keep MCP tool payloads compact, and prefer Railway (fast wake) or active keep-alive during judging.

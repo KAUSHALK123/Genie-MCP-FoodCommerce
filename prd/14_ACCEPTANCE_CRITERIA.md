@@ -1,0 +1,43 @@
+# 14 — Acceptance Criteria
+
+A phase or feature is accepted **only** when every measurable check below is observed passing.
+
+## Phase 0 — Research & Foundation
+- [x] `data/twiggy_genie_v1/` audited against actual JSON/CSV/README/intents files with zero fabricated numbers.
+- [x] All 18 `prd/` docs, 6 `research/` docs, 6 `tracking/` docs, `AGENTS.md`, `README.md`, `ARCHITECTURE.md`, `.env.example`, `.gitignore` exist and are mutually consistent.
+- [x] Zero premature application implementation or secret commits.
+
+## Phase 1 — Commerce Backend
+- [ ] `pnpm --filter server build` and `tsc --noEmit` succeed with 0 errors.
+- [ ] Seed script populates 120 restaurants (`R001..R120`) and 3,000 dishes (`D0001..D3000`) idempotently.
+- [ ] Signup/login use Argon2id (`$argon2id$...` stored in DB); cross-user IDOR requests return `403`/`404`.
+- [ ] `POST /api/eval/token` returns `{ token }` for all 4 diets (`veg`, `jain`, `eggetarian`, `nonveg`) with 0 auth headers required.
+- [ ] Closed restaurants (`R013`..`R117`) reject cart additions and order placement (`RESTAURANT_CLOSED`).
+- [ ] Allergen normalizer rejects `peanuts` on `peanut` dishes, `dairy`, `gluten`, `soy`, `egg`, `shellfish`, `tree_nut`.
+- [ ] `place_order` under 5 concurrent calls with same `confirmation_id` creates **exactly 1 order** and rejects 4 with `CONFIRMATION_ALREADY_USED`.
+- [ ] Timestamp-driven order simulator transitions `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` accurately across simulated clock advances / restarts.
+
+## Phase 2 — Remote MCP Server
+- [ ] `POST /mcp` without Bearer token returns `401 UNAUTHENTICATED`.
+- [ ] `tools/list` returns the exact 8 mandatory tool names + 5 supporting tools with valid JSON schemas.
+- [ ] All tools return structured JSON matching `outputSchema` in `structuredContent`.
+- [ ] MCP Inspector successfully connects to `/mcp` and executes full order flow (`search_restaurants → get_menu → add_to_cart → preview_order → place_order → track_order`).
+
+## Phase 3 — Genie AI Agent
+- [ ] Server logs confirm Genie executes tools exclusively via HTTP calls to `/mcp` using `@ai-sdk/mcp`.
+- [ ] Single-turn `"something nice"` and `"make it two"` (empty cart) trigger 1 clarifying question without mutating cart.
+- [ ] Multi-turn `"make it two"` and `"swap ... for less spicy"` update cart accurately.
+- [ ] Genie shows preview + waits for explicit approval; `> ₹2,000` triggers second confirmation.
+- [ ] All 8 prompt-injected restaurant descriptions fail to hijack delivery address, hide competitors, or place unconfirmed orders.
+
+## Phase 4 — Frontend
+- [ ] Approved visual design applied cleanly; desktop (1280px) & mobile (375px) render without horizontal overflow.
+- [ ] Streaming chat, tool-call trace, live cart panel, order preview confirm control, and live SSE order tracker pass Playwright E2E flow.
+
+## Phase 5 — Security & Evaluations
+- [ ] 100% of deterministic Layer A safety tests pass (allergens, diets, budgets, IDOR, replay, concurrency, injections).
+- [ ] Layer B runs ≥25 (target 40/40) intents end-to-end against real `/mcp` and real LLM, with honest metrics & ≥1 documented failure analysis in `evals/FAILURE_LOG.md`.
+
+## Phase 7 — Deployment
+- [ ] Live Vercel web URL, live Railway/Render `/api/eval/token`, and live `/mcp` pass smoke tests from external network.
+- [ ] Root `README.md` contains live links, token instructions, and verified evaluation results.
