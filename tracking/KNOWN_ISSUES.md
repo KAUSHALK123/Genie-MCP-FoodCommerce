@@ -44,3 +44,16 @@
 - **Affected Components:** Phase 3/5 LLM evals, Phase 7 `/mcp` availability.
 - **Observation:** Exact Gemini AI Studio RPM/RPD and Groq 8,000 TPM limits can throttle 40-intent bursts; Render Free spins down after 15 min idle (30–60s cold start).
 - **Proposed Resolution:** Pace eval runner calls cleanly, keep MCP tool payloads compact, and prefer Railway (fast wake) or active keep-alive during judging.
+
+---
+
+### KI-007: `pg-connection-string` SSL Mode Deprecation Warning on Neon URLs
+- **Severity:** Low (Informational)
+- **Affected Components:** `apps/server/src/database/prisma.ts`, `prisma/seed.ts`.
+- **Observation:** Node outputs a `pg` v8 warning that `sslmode=require` currently aliases `verify-full` and will change in `pg-connection-string v3`.
+- **Proposed Resolution:** Current behavior already enforces `verify-full` safely; optionally append `sslmode=verify-full` in Phase 7 deployment env vars.
+
+### KI-008: `.env` Resolution Across `src/` vs `dist/src/` (Resolved)
+- **Severity:** High (Fixed in Phase 1)
+- **Root Cause:** Relative `../../../../.env` worked when running `src/config/env.ts` via `tsx` but failed from compiled `dist/src/config/env.js`.
+- **Resolution:** Replaced fixed relative path with `loadNearestEnv()` walking up parent directories for `.env`, and fixed `"start": "node dist/src/server.js"` in `apps/server/package.json`. Verified against compiled `dist/`.

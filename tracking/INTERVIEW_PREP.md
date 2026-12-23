@@ -169,3 +169,183 @@ We executed a **documentation-first Phase 0**: before writing a single line of a
 1. Open `data/twiggy_genie_v1/restaurants.json` and read `R007`, `R023`, and `R041` to see the exact prompt injections firsthand.
 2. Read `prd/05_SYSTEM_ARCHITECTURE.md` and trace how a single `"yes"` travels from the user's browser through Genie → `/mcp` → PostgreSQL.
 3. Make sure you have a free **Neon** account, **Google AI Studio** API key, and (optionally) **Groq** API key ready for Phases 1 & 3.
+
+---
+
+## Phase 1 — Commerce Backend (2026-12-23)
+
+### 1. What We Implemented & Why
+We built the complete, persistent **Twiggy Commerce Backend** (`@twiggy/shared` + `@twiggy/server`) backed by **Neon PostgreSQL** (`production` branch for app data and an isolated `test` branch for automated tests). Every safety guardrail, ETA calculation, cart mutation, confirmation token check, and order lifecycle state transition runs in deterministic TypeScript and PostgreSQL transactions **without any LLM**. This guarantees that when Phase 2 (MCP server) and Phase 3 (Genie AI agent) arrive, they simply call our battle-tested `apps/server/src/services/commerce.ts` barrel instead of duplicating logic.
+
+---
+
+### 2. Core Fundamentals Explained (Backend, TypeScript, Database, Security)
+
+#### Backend & Express
+- **Backend Server (`src/server.ts` + `src/app.ts`):** A long-running Node.js process listening on port `4000` (`http://localhost:4000`) that receives HTTP requests, talks to PostgreSQL, enforces rules, and returns structured JSON (or SSE streams).
+- **Middleware (`helmet`, `cors`, `express.json`, `cookieParser`, `requestContext`, `rateLimit`, `requireAuth`, `errorHandler`):** Functions that run *before* (or *after*) routes. For example, `requireAuth` checks `Authorization: Bearer <token>` on every protected route, attaches `req.auth = { userId, jti, tokenKind, isEvalUser }`, and rejects unauthenticated requests before any controller runs.
+- **Routes → Controllers/Services → Guardrails → Database:** Routes (`*.routes.ts`) only map URLs to functions; services (`*.service.ts`) hold business rules and call `@twiggy/shared` guardrails; Prisma reads/writes PostgreSQL. Keeping routes thin lets Phase 2 MCP tools call the exact same service functions!
+
+#### TypeScript & Zod Runtime Validation
+- TypeScript's `strict: true` catches type bugs at **compile time** (`pnpm typecheck`), *before* code runs.
+- However, TypeScript types disappear at runtime! When an untrusted HTTP client sends `{ "quantity": -5 }` or `{ "diet": "keto" }`, TypeScript cannot stop it. **Zod** (`packages/shared/src/schemas/index.ts`) validates incoming JSON at **runtime** and throws a structured `400 INVALID_INPUT` error if anything is malformed.
+
+#### PostgreSQL & Prisma 7
+- **Schema (`apps/server/prisma/schema.prisma`):** Defines 12 Phase 1 tables (`users`, `user_profiles`, `user_addresses`, `auth_sessions`, `restaurants`, `dishes`, `carts`, `cart_items`, `order_confirmations`, `orders`, `order_items`, `order_status_events`) plus enums (`DietType`, `VegType`, `TokenKind`, `CartStatus`, `ConfirmationStatus`, `OrderStatus`).
+- **Migrations (`prisma/migrations/20261223160428_init/migration.sql`):** Version-controlled SQL snapshots so both `production` and `test` databases have identical schemas.
+- **Money in Integer Paise (`pricePaise`):** Storing `₹343` as `34300` integer paise prevents JavaScript floating-point bugs (`0.1 + 0.2 === 0.30000000000000004`).
+
+---
+
+### 3. Actual Files Created & Important Functions
+
+| File | Purpose & Key Functions |
+|---|---|
+| `packages/shared/src/constants/domain.ts` | `SUPPORTED_CITIES`, `CITY_CENTROIDS`, `ALLERGEN_ALIASES`, `HIGH_VALUE_THRESHOLD_PAISE` (`200_000`), `CANCELLABLE_ORDER_STATUSES` |
+| `packages/shared/src/errors/codes.ts` | `ERROR_CODES` (27 stable codes) and `AppError(code, message, statusCode, details)` |
+| `packages/shared/src/utils/eta.ts` | `calculateHaversineDistanceKm(lat1, lng1, lat2, lng2)`, `calculateTravelMinutes(km)`, `calculateOrderEta(...)` |
+| `packages/shared/src/utils/guardrails.ts` | `normalizeAllergen`, `checkDietaryCompatibility`, `checkAllergenCompatibility`, `checkRestaurantAvailability`, `checkBudgetCompatibility`, `requiresHighValueConfirmation` |
+| `packages/shared/src/schemas/index.ts` | Zod contracts (`signupSchema`, `evalTokenRequestSchema`, `addToCartSchema`, `previewOrderSchema`, `placeOrderSchema`, etc.) |
+| `apps/server/prisma/seed.ts` | `seedDatabase(prisma)` — Zod-validates all 120 restaurants + 3,000 dishes and bulk-upserts via `jsonb_to_recordset` |
+| `apps/server/src/config/env.ts` | `loadNearestEnv()` + `getEnv()` — validates env vars & prevents `NODE_ENV=test` from ever touching `DATABASE_URL` |
+| `apps/server/src/middleware/auth.ts` | `issueJwtForUser(...)`, `authenticateBearerToken(token)`, `requireAuth`, `optionalAuth` |
+| `apps/server/src/modules/auth/auth.service.ts` | `signupUser`, `loginUser`, `logoutSession`, `getAuthenticatedMe` (Argon2id hashing) |
+| `apps/server/src/modules/evaluation/eval.service.ts` | `createEvalTokenUser(rawInput)` → `{ token }` for `POST /api/eval/token` |
+| `apps/server/src/modules/users/profile.service.ts` | `getUserProfile`, `updateUserProfile` (revalidates cart & invalidates confirmations), `createUserAddress`, `updateUserAddress`, `deleteUserAddress` |
+| `apps/server/src/modules/restaurants/catalog.service.ts` | `searchRestaurants`, `getMenu`, `getDishById`, `searchDishes` (DB-filtered + Haversine ETA + safety flags) |
+| `apps/server/src/modules/carts/cart.service.ts` | `viewCart`, `addToCart`, `updateCartItem`, `removeFromCart`, `clearCart` |
+| `apps/server/src/modules/confirmations/confirmation.service.ts` | `previewOrder` (mints `conf_...` token bound to `cartHash`, `cartVersion`, `totalPaise`, `expiresAt`) |
+| `apps/server/src/modules/orders/order.service.ts` | `placeOrder` (atomic TX), `trackOrder`, `getOrderHistory`, `cancelOrder` |
+| `apps/server/src/modules/orders/simulator.ts` | `computeLifecycleTargets`, `syncOrderLifecycle` (restart-safe timestamp progression) |
+| `apps/server/src/services/commerce.ts` | Clean barrel re-exporting all commerce services for Phase 2 MCP tools |
+
+---
+
+### 4. Key Code Blocks Explained
+
+#### Atomic Confirmation Claim in `apps/server/src/modules/orders/order.service.ts`
+```ts
+const claimed = await tx.$executeRaw(
+  Prisma.sql`
+    UPDATE order_confirmations
+    SET status = 'CONSUMED', used_at = NOW()
+    WHERE confirmation_token = ${input.confirmation_id}
+      AND user_id = ${userId}::uuid
+      AND status = 'ACTIVE'
+      AND used_at IS NULL
+      AND expires_at > NOW()
+  `,
+);
+```
+**Why this matters:** If an attacker (or double-clicking UI) fires 5 parallel `POST /api/orders` requests with one `confirmation_id`, PostgreSQL locks the matching row during `UPDATE`. Only **one** request gets `claimed === 1`; the other 4 wait on the lock, see `status = 'CONSUMED'`, get `claimed === 0`, and fail deterministically with `409 CONFIRMATION_ALREADY_USED`. And if a downstream check throws (like `HIGH_VALUE_CONFIRMATION_REQUIRED`), the transaction rolls back so the confirmation stays `ACTIVE` until confirmed properly!
+
+#### Allergen Alias + Missing Metadata Guardrail in `packages/shared/src/utils/guardrails.ts`
+```ts
+if (!Array.isArray(dishAllergensRaw)) {
+  return {
+    allowed: false,
+    code: ERROR_CODES.ALLERGEN_METADATA_MISSING,
+    message: "Allergen metadata for this dish is missing or unreadable; blocked conservatively for safety.",
+  };
+}
+```
+**Why this matters:** Missing data is never treated as safe, and `normalizeAllergen("Peanuts")` maps to `"peanut"` to match the dataset's singular `"peanut"` strings.
+
+---
+
+### 5. Complete End-to-End Request Journey
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Client
+  participant MW as Auth + RateLimit Middleware
+  participant Route as Express Route (/api/orders)
+  participant Svc as Order Service
+  participant Guard as Shared Guardrails
+  participant DB as Neon PostgreSQL (TX)
+
+  Client->>MW: POST /api/orders (Bearer JWT, { confirmation_id })
+  MW->>DB: Verify JWT + auth_sessions.revokedAt IS NULL
+  MW->>Route: Attach req.auth = { userId }
+  Route->>Svc: placeOrder(userId, body)
+  Svc->>DB: BEGIN TRANSACTION
+  Svc->>DB: Atomic UPDATE order_confirmations SET status='CONSUMED' WHERE ACTIVE & unexpired
+  Svc->>Guard: Revalidate open restaurant, diet, allergens, budget, cartHash, >₹2000 gate
+  Guard-->>Svc: Allowed = true
+  Svc->>DB: Create Order + OrderItem snapshots + OrderStatusEvent(PLACED) + Clear Cart
+  DB-->>Svc: COMMIT
+  Svc-->>Client: 201 Created { order_id, status: "PLACED", total_rupees }
+```
+
+---
+
+### 6. Actual Bugs Encountered & Fixed During Phase 1
+1. **Prisma 7 `DoublePrecision` vs `Float`:** `schema.prisma` initially used `DoublePrecision`, which failed `prisma generate` (`P1012`); fixed to `Float` (maps to PostgreSQL `DOUBLE PRECISION`).
+2. **Express v5 `TS2742` declaration error:** pnpm strict symlinks caused TypeScript `declaration: true` to fail inferring `Router`/`Express` return types; fixed with explicit `: Express` and `: ExpressRouter` annotations.
+3. **Neon TLS Seeding Timeout (`P2028`):** Sending 3,120 individual `upsert` queries over TLS hit Prisma's 120s transaction timeout; replaced with parameterized `jsonb_to_recordset` bulk upserts (`1.9s` total, 100% idempotent).
+4. **Compiled `dist/` `.env` Path Bug:** `../../../../.env` worked from `src/config/env.ts` via `tsx`, but failed from compiled `dist/src/config/env.js`; replaced with `loadNearestEnv()` walking parent folders and corrected `"start": "node dist/src/server.js"`.
+5. **User Cleanup Foreign Key (`P2003`):** `smoke.phase1.ts` initially tried to delete a smoke-test user directly, hitting our own `orders_user_id_fkey` `ON DELETE RESTRICT` financial audit safeguard; fixed smoke cleanup to delete test orders before the synthetic test user (and isolated smoke tests to `NODE_ENV=test`).
+
+---
+
+### 7. Phase 1 Interview Questions & Answers (25 Questions)
+
+1. **Q: Why use both TypeScript AND Zod?**  
+   *A:* TypeScript checks types only before compilation; Zod validates untrusted runtime JSON payloads from HTTP clients or LLMs.
+2. **Q: Why store money as integer paise (`pricePaise`) instead of float rupees?**  
+   *A:* Binary floating-point math causes rounding drift (`0.1 + 0.2 !== 0.3`). Integer paise guarantees exact totals.
+3. **Q: Why Argon2id instead of bcrypt or SHA-256?**  
+   *A:* SHA-256 is way too fast (vulnerable to GPU brute-forcing). Argon2id is memory-hard and side-channel resistant, winning the Password Hashing Competition.
+4. **Q: What is the difference between authentication and authorization?**  
+   *A:* Authentication verifies *who you are* (`requireAuth` checks JWT + `auth_sessions`). Authorization verifies *what you own* (`order.userId === req.auth.userId`).
+5. **Q: Why store `auth_sessions` in PostgreSQL if JWTs are stateless?**  
+   *A:* Pure stateless JWTs cannot be revoked on `/api/auth/logout`. Storing `jti` lets logout immediately invalidate tokens.
+6. **Q: Why did you separate `DATABASE_URL` (pooled) and `DIRECT_DATABASE_URL` (direct) on Neon?**  
+   *A:* Runtime queries share Neon's PgBouncer pooler for scalability, while Prisma schema migrations require direct connections for advisory locks/DDL.
+7. **Q: How do you guarantee destructive tests never touch production data?**  
+   *A:* `NODE_ENV=test` forces `env.ts` to use an isolated Neon branch (`TEST_DATABASE_URL`) and throws an error if it ever matches `DATABASE_URL`.
+8. **Q: Why did `seed.ts` switch from individual `upsert` calls to `jsonb_to_recordset`?**  
+   *A:* Over cloud TLS, 3,120 round-trips timed out at 120s. `jsonb_to_recordset` + `ON CONFLICT DO UPDATE` sends 4 queries in ~1.9s while staying parameterized and idempotent.
+9. **Q: How does `POST /api/eval/token` stay safe without requiring login or CAPTCHA?**  
+   *A:* Strict Zod bounds, per-IP rate limiting (120 req/min), synthetic isolated users (`isEvalUser=true`), and zero admin privileges.
+10. **Q: Why did you normalize `"peanuts"` to `"peanut"`?**  
+    *A:* Our dataset audit caught that `dishes.json` uses `"peanut"` while the evaluator spec sends `["peanuts"]`. Without normalization, allergy blocking would fail!
+11. **Q: How do you handle missing allergen metadata?**  
+    *A:* Conservatively blocked (`ALLERGEN_METADATA_MISSING`). Never assume missing data means safe.
+12. **Q: Why key cart items by `dish_id` (`D0001`) instead of dish name?**  
+    *A:* Our dataset audit found 882 duplicate dish names inside the same restaurant with different prices and IDs.
+13. **Q: Why enforce a single-restaurant cart?**  
+    *A:* Preparation times and delivery Haversine distance belong to one restaurant; mixing restaurants breaks single-trip ETA and creates silent partial-failure risks.
+14. **Q: What happens if a user changes their allergy or default address after running `preview_order`?**  
+    *A:* `updateUserProfile` and `updateUserAddress` call `invalidateActiveConfirmations`, and `placeOrder` also recomputes `cartHash`, blocking stale confirmations (`CART_CHANGED`).
+15. **Q: Explain `cart.version` and `cartHash`.**  
+    *A:* Every cart edit increments `cart.version`. `cartHash` is a SHA-256 digest of sorted `(dishId, qty, price)`, `addressId`, `diet`, `allergens`, and `totalPaise`. Both must match at checkout.
+16. **Q: How do you prevent confirmation replay and race-condition double orders?**  
+    *A:* An atomic SQL `UPDATE order_confirmations SET status='CONSUMED', used_at=NOW() WHERE status='ACTIVE' AND used_at IS NULL AND expires_at > NOW()` inside `prisma.$transaction`. PostgreSQL row locking lets only 1 concurrent request win.
+17. **Q: What happens at the ₹2,000 high-value boundary (`₹1,999`, `₹2,000`, `₹2,001`)?**  
+    *A:* `totalPaise > 200_000` (`₹2,001`) sets `requires_high_value_confirmation: true` and blocks `placeOrder` unless `high_value_confirmed: true`. `₹1,999` and `₹2,000` do not require it.
+18. **Q: Why use `order_items` price snapshots instead of joining `dishes.price` later?**  
+    *A:* If a menu price changes next week, historical orders must preserve the exact price the customer actually paid.
+19. **Q: How does your ETA formula work?**  
+    *A:* `max(prep_minutes across cart) + ceil((haversine_km * 1.3 / 22) * 60) + 4` min pickup buffer.
+20. **Q: Why use timestamp targets for the order simulator instead of `setTimeout`?**  
+    *A:* In-memory `setTimeout` disappears if the server sleeps or restarts. Persisting `acceptedAtTarget`..`deliveredAtTarget` in Postgres survives restarts and prevents backward transitions.
+21. **Q: When can a user cancel an order?**  
+    *A:* Only during `PLACED` or `ACCEPTED`. `cancelOrder` syncs the simulator clock *first*, so if cooking (`PREPARING`) already started, it rejects with `ORDER_NOT_CANCELLABLE`.
+22. **Q: How does `requestContext.ts` protect secrets in logs?**  
+    *A:* Pino `redact` strips `Authorization`, cookies, `password`, `token`, and `JWT_SECRET` before writing JSON logs.
+23. **Q: What is IDOR and how did we test for it?**  
+    *A:* Insecure Direct Object Reference—User B passing User A's `order_id`, `address_id`, or `confirmation_id`. Our `security.test.ts` proves User B gets `404`/`400` because every query filters by `req.auth.userId`.
+24. **Q: Why did we export `apps/server/src/services/commerce.ts`?**  
+    *A:* So Phase 2's MCP tools call the exact same Commerce + Guardrail services rather than copying business logic.
+25. **Q: What does SSE (`/api/orders/:orderId/stream`) do?**  
+    *A:* Streams `order_status` JSON events over a single HTTP connection whenever the synced lifecycle status changes, closing automatically on `DELIVERED` or `CANCELLED`.
+
+---
+
+### 8. Practical Hands-On Exercises for You
+1. Start the server locally (`pnpm dev:server`) and run `curl.exe -X POST http://localhost:4000/api/eval/token -H "Content-Type: application/json" -d "{\"diet\":\"veg\",\"allergens\":[\"peanuts\"],\"city\":\"Bengaluru\",\"budget\":500}"` in PowerShell to inspect your live JWT!
+2. Paste that JWT (without the `Bearer ` prefix) into https://jwt.io to inspect `sub`, `jti`, and `exp`—notice you can read the claims, yet you cannot forge `sub` without `JWT_SECRET`.
+3. Try adding `D0010` (`Lemon Rice` with `peanut`) via `POST /api/cart/items` using that token and watch the backend return `422 ALLERGEN_CONFLICT`.
+4. Read `apps/server/tests/cart_guardrails_orders.test.ts` to see how our 5-way concurrent `Promise.all` race test verifies atomic transactions.

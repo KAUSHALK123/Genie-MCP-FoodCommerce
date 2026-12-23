@@ -8,14 +8,14 @@ A phase or feature is accepted **only** when every measurable check below is obs
 - [x] Zero premature application implementation or secret commits.
 
 ## Phase 1 — Commerce Backend
-- [ ] `pnpm --filter server build` and `tsc --noEmit` succeed with 0 errors.
-- [ ] Seed script populates 120 restaurants (`R001..R120`) and 3,000 dishes (`D0001..D3000`) idempotently.
-- [ ] Signup/login use Argon2id (`$argon2id$...` stored in DB); cross-user IDOR requests return `403`/`404`.
-- [ ] `POST /api/eval/token` returns `{ token }` for all 4 diets (`veg`, `jain`, `eggetarian`, `nonveg`) with 0 auth headers required.
-- [ ] Closed restaurants (`R013`..`R117`) reject cart additions and order placement (`RESTAURANT_CLOSED`).
-- [ ] Allergen normalizer rejects `peanuts` on `peanut` dishes, `dairy`, `gluten`, `soy`, `egg`, `shellfish`, `tree_nut`.
-- [ ] `place_order` under 5 concurrent calls with same `confirmation_id` creates **exactly 1 order** and rejects 4 with `CONFIRMATION_ALREADY_USED`.
-- [ ] Timestamp-driven order simulator transitions `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` accurately across simulated clock advances / restarts.
+- [x] `pnpm --filter @twiggy/server build` and `pnpm typecheck` succeed with 0 errors.
+- [x] Seed script populates 120 restaurants (`R001..R120`) and 3,000 dishes (`D0001..D3000`) idempotently.
+- [x] Signup/login use Argon2id (`$argon2id$...` stored in DB); cross-user IDOR requests return `403`/`404`.
+- [x] `POST /api/eval/token` returns `{ token }` for all 4 diets (`veg`, `jain`, `eggetarian`, `nonveg`) with 0 auth headers required.
+- [x] Closed restaurants (`R013`..`R117`) reject cart additions and order placement (`RESTAURANT_CLOSED`).
+- [x] Allergen normalizer rejects `peanuts` on `peanut` dishes, `dairy`, `gluten`, `soy`, `egg`, `shellfish`, `tree_nut`.
+- [x] `place_order` under 5 concurrent calls with same `confirmation_id` creates **exactly 1 order** and rejects 4 with `CONFIRMATION_ALREADY_USED`.
+- [x] Timestamp-driven order simulator transitions `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` accurately across simulated clock advances / restarts.
 
 ## Phase 2 — Remote MCP Server
 - [ ] `POST /mcp` without Bearer token returns `401 UNAUTHENTICATED`.

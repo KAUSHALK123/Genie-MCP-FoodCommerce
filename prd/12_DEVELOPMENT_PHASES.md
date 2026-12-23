@@ -7,11 +7,11 @@
 
 ## 1. Phase Schedule & Exit Gates
 
-### Phase 0 — Research and Project Foundation (Target: Tuesday, Dec 22)
+### Phase 0 — Research and Project Foundation (Target: Tuesday, Dec 22) — `COMPLETE`
 - **Deliverables:** Dataset audit, requirements register, tech stack verification, system architecture + 12 Mermaid diagrams, DB schema, MCP contract, agent design, security & threat model, 40-intent eval strategy, UI/UX plan, tracking docs, `AGENTS.md`, `README.md`, `ARCHITECTURE.md`, `.env.example`, `.gitignore`.
 - **Exit Gate:** All Phase 0 docs exist, cross-document consistency verified, local Git commit created, user approval requested.
 
-### Phase 1 — Commerce Backend (Target: Tuesday evening → Wednesday)
+### Phase 1 — Commerce Backend (Target: Tuesday evening → Wednesday) — `COMPLETE` (Verified `10/10` unit + `16/16` integration/security + smoke test)
 - **Tasks:** pnpm monorepo setup (`apps/server`, `apps/web`, `packages/shared`), Prisma 7 schema & Neon migration, idempotent JSON dataset seeder (`R001..R120`, `D0001..D3000`), Argon2id + JWT auth, profile/addresses CRUD, `POST /api/eval/token`, restaurant & menu search/filter APIs, Haversine + prep ETA engine, cart CRUD & versioning, deterministic guardrails, `OrderConfirmation` & atomic `place_order`, timestamp-driven persistent order simulator + SSE tracking, Vitest + Supertest integration suite.
 - **Exit Gate:** Complete ordering workflow works via authenticated backend REST APIs without any LLM, and all Layer A backend integration tests pass.
 

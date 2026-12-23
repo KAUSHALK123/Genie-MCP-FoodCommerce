@@ -2,7 +2,7 @@
 
 **Natural-Language Conversational Food Ordering Platform + Remote MCP Server**
 
-> **Project Status:** Phase 0 (Research, PRD, Architecture & Project Foundation) complete. Implementation begins in Phase 1 upon approval.
+> **Project Status:** Phase 1 (Commerce Backend, PostgreSQL/Neon Migrations, Dataset Seeding, Guardrails & Order Lifecycle) **COMPLETE**. Ready for Phase 2 (Remote MCP Server) upon approval.
 
 ---
 
@@ -49,7 +49,33 @@ twiggy-genie/
 
 ---
 
-## Automated Evaluator Contract (Planned — Phase 1 & 2)
+## Quick Start (Local Backend — Phase 1)
+
+1. Copy `.env.example` to `.env` and fill your Neon `DATABASE_URL`, `DIRECT_DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DIRECT_DATABASE_URL`, and `JWT_SECRET`.
+2. Install dependencies and build shared package:
+   ```powershell
+   pnpm install
+   pnpm build
+   ```
+3. Generate Prisma client, apply migrations, and seed the dataset (`120` restaurants, `3,000` dishes):
+   ```powershell
+   pnpm db:generate
+   pnpm db:migrate:deploy
+   pnpm db:seed
+   ```
+4. Start the Commerce API server (`http://localhost:4000`):
+   ```powershell
+   pnpm dev:server
+   ```
+5. Run all unit, integration, security, and smoke tests (against isolated `TEST_DATABASE_URL`):
+   ```powershell
+   pnpm test
+   pnpm smoke:phase1
+   ```
+
+---
+
+## Automated Evaluator Contract (Verified — Phase 1)
 
 Judges and automated evaluation harnesses obtain an isolated user bearer token via:
 

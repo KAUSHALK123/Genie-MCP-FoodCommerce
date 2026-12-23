@@ -43,39 +43,44 @@
 
 ## 2. Standard REST Endpoints (`apps/server`)
 
-### Health
-- `GET /health` → `{ status: "ok", db: "connected", timestamp }`
+### Health & Readiness
+- `GET /health` → `{ status: "ok", service: "twiggy-server", timestamp }`
+- `GET /ready` → `{ status: "ready", db: "connected", timestamp }` (or `503` if DB unreachable)
 
 ### Authentication (`/api/auth`)
-- `POST /api/auth/signup` → `{ email, password, name, city, addressLine, lat?, lng?, diet, allergens?, defaultBudgetRupees? }` → Sets `HttpOnly` cookie + returns `{ user, profile, addresses }`.
-- `POST /api/auth/login` → `{ email, password }` → Verifies Argon2id hash, sets `HttpOnly` cookie + returns `{ user, profile }`.
+- `POST /api/auth/signup` → `{ email, password, name, city, addressLine?, lat?, lng?, diet?, allergens?, defaultBudgetRupees? }` → Sets `HttpOnly` cookie + returns `{ token, expiresAt, user, profile, addresses }`.
+- `POST /api/auth/login` → `{ email, password }` → Verifies Argon2id hash, sets `HttpOnly` cookie + returns `{ token, expiresAt, user, profile, addresses }`.
 - `POST /api/auth/logout` → Revokes `auth_sessions.jti` and clears cookie.
 - `GET /api/auth/me` → Returns current authenticated user, profile, and addresses (`401` if unauthenticated).
 
-### Profile & Addresses (`/api/profile`)
-- `PATCH /api/profile` → Update `diet`, `allergens`, `defaultBudgetRupees`, `preferredSpiceMax`. (Invalidates active `OrderConfirmation` if safety constraints tighten!)
-- `POST /api/profile/addresses` → Add delivery address.
-- `PATCH /api/profile/addresses/:id/default` → Switch active default delivery address (invalidates active confirmation).
+### Profile & Addresses (`/api/profile`, `/api/addresses`)
+- `GET /api/profile` → Returns user profile, diet, normalized allergens, budget, and saved addresses.
+- `PATCH /api/profile` → Update `name`, `diet`, `allergens`, `defaultBudgetRupees`, `preferredSpiceMax`. (Invalidates active `OrderConfirmation` and returns `cartValidation` if safety constraints change.)
+- `GET /api/addresses` → List authenticated user's delivery addresses.
+- `POST /api/addresses` → Add delivery address.
+- `PATCH /api/addresses/:id` → Update address fields or default flag (invalidates active confirmation).
+- `DELETE /api/addresses/:id` → Delete address (prevents deleting the sole remaining address).
 
-### Restaurants & Menus (`/api/restaurants`)
-- `GET /api/restaurants` → Query params: `city, query, cuisine, minRating, maxPrice, maxEta, includeClosed, limit, offset`. Enriched with ETA & safe dish count if authenticated.
-- `GET /api/restaurants/:id` → Restaurant details + dishes (annotated with `isSafeForUser`, `blockedReasons`, `estimatedEtaMinutes`).
+### Restaurants, Menus & Dishes (`/api/restaurants`, `/api/dishes`)
+- `GET /api/restaurants` → Query params: `city, query, cuisine, minRating, minPriceRupees, maxPriceRupees, maxEtaMinutes, minSpiceLevel, maxSpiceLevel, diet, allergens, includeClosed, includeIncompatible, sortBy, limit, offset`.
+- `GET /api/restaurants/:restaurantId` & `GET /api/restaurants/:restaurantId/menu` → Restaurant details + filtered dishes annotated with `isSafeForUser`, `blockedReasons`, `estimatedEtaMinutes`.
+- `GET /api/dishes/search` → Dish-level filtered search across restaurants.
+- `GET /api/dishes/:dishId` → Single dish details + restaurant + ETA + safety check.
 
 ### Cart (`/api/cart`)
 - `GET /api/cart`
-- `POST /api/cart/items` (`{ dishId, quantity, replaceCartIfDifferentRestaurant? }`)
-- `PATCH /api/cart/items/:dishId` (`{ quantity }`)
-- `DELETE /api/cart/items/:dishId`
+- `POST /api/cart/items` (`{ dish_id, quantity, replace_cart_if_different_restaurant? }`)
+- `PATCH /api/cart/items/:itemId` (`{ quantity }` — accepts `cartItemId` or `dish_id`)
+- `DELETE /api/cart/items/:itemId`
 - `DELETE /api/cart`
 
 ### Orders & Checkout (`/api/orders`)
-- `POST /api/orders/preview` (`{ addressId?, maxBudgetRupees? }`) → Returns preview + `confirmationId`.
-- `POST /api/orders/confirm-intent` (`{ confirmationToken, highValueConfirmed? }`) → Explicit UI button endpoint recording `humanApprovedAt` / `highValueApprovedAt` on `OrderConfirmation`.
-- `POST /api/orders` (`{ confirmationToken, highValueConfirmed? }`) → Places order atomically.
+- `POST /api/orders/preview` (`{ address_id?, max_budget_rupees? }`) → Returns preview + `confirmation_id`.
+- `POST /api/orders` (`{ confirmation_id, high_value_confirmed? }`) → Places order atomically.
 - `GET /api/orders` → User's order history.
-- `GET /api/orders/:id` → Syncs timestamp-driven simulator & returns order + timeline.
-- `GET /api/orders/:id/stream` → **SSE (`text/event-stream`)** pushing live status updates until `DELIVERED` or `CANCELLED`.
-- `POST /api/orders/:id/cancel` (`{ reason? }`) → Cancels if `PLACED` or `ACCEPTED`.
+- `GET /api/orders/:orderId` & `GET /api/orders/:orderId/status` → Syncs timestamp-driven simulator & returns order + timeline.
+- `GET /api/orders/:orderId/stream` → **SSE (`text/event-stream`)** pushing live status updates until `DELIVERED` or `CANCELLED`.
+- `POST /api/orders/:orderId/cancel` (`{ reason? }`) → Cancels if `PLACED` or `ACCEPTED`.
 
 ### Genie Chat (`/api/chat`)
 - `GET /api/conversations` → List user conversations.

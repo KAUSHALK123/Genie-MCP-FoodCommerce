@@ -61,3 +61,19 @@
 - **Context:** Possession of a `confirmation_id` from `preview_order` proves the cart was previewed, NOT that a human clicked/typed approval (the LLM could otherwise call `preview_order` then `place_order` in one step).
 - **Selected Approach:** External `/mcp` callers require valid `confirmation_id` (plus `high_value_confirmed: true` if `> ₹2,000`). Genie Web/Agent additionally binds `humanApprovedAt` (and `highValueApprovedAt` if `> ₹2,000`) to a subsequent user turn/UI button click.
 - **Approval Status:** Proposed.
+
+---
+
+### ADR-008: Prisma 7 Driver Adapter (`@prisma/adapter-pg`) & `prisma.config.ts`
+- **Context:** Prisma `7.10.1` deprecated `url` and `directUrl` inside `schema.prisma` and requires an explicit driver adapter (`@prisma/adapter-pg` + `pg`) at runtime.
+- **Selected Approach:** Configure `apps/server/prisma.config.ts` to select `DIRECT_DATABASE_URL` (or `TEST_DIRECT_DATABASE_URL` when `PRISMA_TARGET=test`) for CLI migrations, and instantiate `PrismaClient({ adapter })` in `apps/server/src/database/prisma.ts` using pooled `ACTIVE_DATABASE_URL`.
+- **Tradeoffs:** Requires `pg` and `@prisma/adapter-pg` dependencies; enables explicit connection pooling and strict `TEST_DATABASE_URL !== DATABASE_URL` isolation.
+- **Approval Status:** Implemented & Verified in Phase 1.
+
+---
+
+### ADR-009: Bulk `jsonb_to_recordset` Dataset Seeding
+- **Context:** Upserting 120 restaurants + 3,000 dishes individually over cloud TLS to Neon Singapore exceeded Prisma's 120s interactive transaction timeout (`P2028`).
+- **Selected Approach:** Use parameterized PostgreSQL `jsonb_to_recordset(...)` with `ON CONFLICT (id) DO UPDATE` inside `prisma.$transaction`.
+- **Reasoning:** Preserves strict Zod validation and full idempotency while reducing total seed time from `>120s` to `~1.9s`.
+- **Approval Status:** Implemented & Verified in Phase 1.

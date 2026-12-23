@@ -32,3 +32,30 @@
 - **Pending Tasks:** All Phase 1–7 implementation tasks.
 - **Commit Hash:** *(Recorded immediately after final Phase 0 commit)*
 - **Next Session Recommendation:** Obtain user approval, then execute Phase 1 (monorepo setup, Prisma schema, seed script, auth, commerce API, ETA, cart, confirmation, order simulator, Layer A backend tests).
+
+---
+
+## Session 002
+- **Session ID:** `S-002`
+- **Date:** 2026-12-23
+- **Phase:** Phase 1 — Commerce Backend
+- **Session Objective:** Configure Neon PostgreSQL (`production` + isolated `test` branch), scaffold pnpm monorepo (`@twiggy/shared`, `@twiggy/server`), implement Prisma schema, migrations, dataset seeder, auth, profiles, evaluator token, catalog/ETA search, deterministic guardrails, cart, confirmation tokens, atomic order placement, persistent order simulator, tests, and documentation.
+- **Files Inspected:** `AGENTS.md`, `tracking/PROGRESS.md`, `prd/03_FEATURES.md`, `prd/14_ACCEPTANCE_CRITERIA.md`, `prd/15_API_CONTRACT.md`, `prd/12_DEVELOPMENT_PHASES.md`, `prd/17_REQUIREMENTS_TRACEABILITY.md`, `neon.ts`, `.gitignore`, `pnpm-workspace.yaml`.
+- **Files Created:**
+  - `pnpm-workspace.yaml`, `package.json`, `tsconfig.base.json`, `.prettierrc`, `.env` (gitignored)
+  - `packages/shared/` (`package.json`, `tsconfig.json`, `src/constants/domain.ts`, `src/errors/codes.ts`, `src/utils/eta.ts`, `src/utils/guardrails.ts`, `src/schemas/index.ts`, `src/index.ts`, `tests/eta.test.ts`, `tests/guardrails.test.ts`)
+  - `apps/server/` (`package.json`, `tsconfig.json`, `vitest.config.ts`, `prisma.config.ts`, `prisma/schema.prisma`, `prisma/migrations/20261223160428_init/migration.sql`, `prisma/seed.ts`, `src/config/env.ts`, `src/utils/logger.ts`, `src/database/prisma.ts`, `src/types/express.d.ts`, `src/middleware/*`, `src/modules/*`, `src/services/commerce.ts`, `src/app.ts`, `src/server.ts`, `tests/*`)
+- **Files Modified:** `.env.example`, `.gitignore` (by `neon init`), `README.md`, `prd/03_FEATURES.md`, `prd/12_DEVELOPMENT_PHASES.md`, `prd/14_ACCEPTANCE_CRITERIA.md`, `prd/15_API_CONTRACT.md`, `prd/17_REQUIREMENTS_TRACEABILITY.md`, `tracking/*`.
+- **Commands Executed & Results:**
+  - `npm i -g neon@latest` (`neon@9.23.0`), `neon login`, `neon init`, `neon branches create --name test --no-secrets`
+  - `pnpm install`, `pnpm typecheck`, `pnpm build` (0 errors)
+  - `prisma migrate dev --name init` (`production`) & `db:migrate:test` (`test` branch) — succeeded
+  - `pnpm db:seed` (twice for idempotency: `1904ms`, `1928ms`) & test branch seed (`2451ms`) — `120` restaurants, `3,000` dishes, `6` cities
+  - `pnpm test` (`10/10` `@twiggy/shared` + `16/16` `@twiggy/server` passed)
+  - `pnpm smoke:phase1` (`smokeOk: true`, `13087ms`)
+- **Problems Encountered & Resolved:**
+  - Prisma 7 `DoublePrecision` schema error → changed to `Float`.
+  - Express v5 `TS2742` declaration error → added explicit `: Express` / `: ExpressRouter` return/const annotations.
+  - Seed transaction `P2028` 120s timeout over Neon TLS → replaced 3,120 individual upserts with bulk `jsonb_to_recordset` (`~1.9s`).
+  - Compiled `dist/src/config/env.js` `.env` lookup mismatch → fixed with `loadNearestEnv()` and `"start": "node dist/src/server.js"`.
+- **Next Session Recommendation:** Obtain explicit approval, then execute Phase 2 (Remote `/mcp` Server).

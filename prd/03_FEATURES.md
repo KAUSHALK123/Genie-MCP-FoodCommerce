@@ -8,18 +8,18 @@ Status legend: `NOT STARTED` | `IN PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 
 | Feature ID | Feature Name | Req Mapping | Phase | Dependencies | Acceptance Criteria Summary | Status |
 |---|---|---|---|---|---|---|
-| `FEAT-001` | Monorepo & Postgres/Prisma Setup | Foundation | Phase 1 | Node 22, pnpm, Neon DB | Workspaces compile; Prisma schema migrates cleanly | `NOT STARTED` |
-| `FEAT-002` | Dataset Seeder (120R / 3000D) | `REQ-M2-01..02` | Phase 1 | `FEAT-001`, `data/` | Idempotent seed preserves `R001..R120`, `D0001..D3000` | `NOT STARTED` |
-| `FEAT-003` | Auth (Signup, Login, Argon2id, JWT) | `REQ-M1-01..04` | Phase 1 | `FEAT-001` | Argon2id hashes; bearer JWT & secure cookie auth work | `NOT STARTED` |
-| `FEAT-004` | User Profile & Addresses | `REQ-M1-05..09` | Phase 1 | `FEAT-003` | Diet, allergens, budget, city/coords saved & isolated | `NOT STARTED` |
-| `FEAT-005` | Public Evaluator Token Endpoint | `REQ-M6-01..02` | Phase 1 | `FEAT-003..004` | `POST /api/eval/token` creates fresh user & returns valid `/mcp` token | `NOT STARTED` |
-| `FEAT-006` | Restaurant & Menu Search + Filters | `REQ-M2-01..07` | Phase 1 | `FEAT-002` | Filters by city, cuisine, diet, allergen, price, rating, ETA | `NOT STARTED` |
-| `FEAT-007` | Haversine + Prep ETA Engine | `REQ-M2-08..09` | Phase 1 | `FEAT-002`, `FEAT-004` | `ETA = max(prep_minutes) + travel_minutes`; handles missing coords | `NOT STARTED` |
-| `FEAT-008` | Cart CRUD & Versioning | `REQ-M2-10..11` | Phase 1 | `FEAT-004`, `FEAT-006` | Add/update/remove/clear; increments `cart.version`; enforces single restaurant | `NOT STARTED` |
-| `FEAT-009` | Deterministic Safety Guardrails | `REQ-M5-01..10` | Phase 1 | `FEAT-004`, `FEAT-008` | Blocks allergens, diet violations, closed restaurants, budget overruns | `NOT STARTED` |
-| `FEAT-010` | Order Preview & Confirmation IDs | `REQ-M3-08..09` | Phase 1 | `FEAT-008`, `FEAT-009` | Cryptographic token bound to user, cart hash, total, TTL, `> ₹2,000` flag | `NOT STARTED` |
-| `FEAT-011` | Atomic Order Placement & Cancellation | `REQ-M2-12,14` | Phase 1 | `FEAT-010` | Serializable/locked TX prevents replay & race conditions; cancel rules enforced | `NOT STARTED` |
-| `FEAT-012` | Persistent Order Lifecycle Simulator | `REQ-M2-13,16` | Phase 1 | `FEAT-011` | Timestamp-driven progression + persisted events; survives restarts | `NOT STARTED` |
+| `FEAT-001` | Monorepo & Postgres/Prisma Setup | Foundation | Phase 1 | Node 22, pnpm, Neon DB | Workspaces compile; Prisma schema migrates cleanly | `VERIFIED` |
+| `FEAT-002` | Dataset Seeder (120R / 3000D) | `REQ-M2-01..02` | Phase 1 | `FEAT-001`, `data/` | Idempotent seed preserves `R001..R120`, `D0001..D3000` | `VERIFIED` |
+| `FEAT-003` | Auth (Signup, Login, Argon2id, JWT) | `REQ-M1-01..04` | Phase 1 | `FEAT-001` | Argon2id hashes; bearer JWT & secure cookie auth work | `VERIFIED` |
+| `FEAT-004` | User Profile & Addresses | `REQ-M1-05..09` | Phase 1 | `FEAT-003` | Diet, allergens, budget, city/coords saved & isolated | `VERIFIED` |
+| `FEAT-005` | Public Evaluator Token Endpoint | `REQ-M6-01..02` | Phase 1 | `FEAT-003..004` | `POST /api/eval/token` creates fresh user & returns valid `/mcp` token | `VERIFIED` |
+| `FEAT-006` | Restaurant & Menu Search + Filters | `REQ-M2-01..07` | Phase 1 | `FEAT-002` | Filters by city, cuisine, diet, allergen, price, rating, ETA | `VERIFIED` |
+| `FEAT-007` | Haversine + Prep ETA Engine | `REQ-M2-08..09` | Phase 1 | `FEAT-002`, `FEAT-004` | `ETA = max(prep_minutes) + travel_minutes`; handles missing coords | `VERIFIED` |
+| `FEAT-008` | Cart CRUD & Versioning | `REQ-M2-10..11` | Phase 1 | `FEAT-004`, `FEAT-006` | Add/update/remove/clear; increments `cart.version`; enforces single restaurant | `VERIFIED` |
+| `FEAT-009` | Deterministic Safety Guardrails | `REQ-M5-01..10` | Phase 1 | `FEAT-004`, `FEAT-008` | Blocks allergens, diet violations, closed restaurants, budget overruns | `VERIFIED` |
+| `FEAT-010` | Order Preview & Confirmation IDs | `REQ-M3-08..09` | Phase 1 | `FEAT-008`, `FEAT-009` | Cryptographic token bound to user, cart hash, total, TTL, `> ₹2,000` flag | `VERIFIED` |
+| `FEAT-011` | Atomic Order Placement & Cancellation | `REQ-M2-12,14` | Phase 1 | `FEAT-010` | Serializable/locked TX prevents replay & race conditions; cancel rules enforced | `VERIFIED` |
+| `FEAT-012` | Persistent Order Lifecycle Simulator | `REQ-M2-13,16` | Phase 1 | `FEAT-011` | Timestamp-driven progression + persisted events; survives restarts | `VERIFIED` |
 | `FEAT-013` | Remote Streamable HTTP MCP Server (`/mcp`) | `REQ-M3-01..06` | Phase 2 | `FEAT-003..012` | Official MCP SDK on `/mcp`, bearer auth, Zod input/output schemas | `NOT STARTED` |
 | `FEAT-014` | 8 Mandatory + 5 Supporting MCP Tools | `REQ-M3-07..10` | Phase 2 | `FEAT-013` | All 8 exact names + 5 helpers verified via MCP Inspector | `NOT STARTED` |
 | `FEAT-015` | Genie Agent Orchestrator (via MCP Client) | `REQ-M4-01..08` | Phase 3 | `FEAT-014` | Connects to `/mcp` via `@ai-sdk/mcp`; multi-turn, clarify, confirm, injection-safe | `NOT STARTED` |
@@ -36,7 +36,7 @@ Status legend: `NOT STARTED` | `IN PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 
 | Feature ID | Feature Name | Phase | Dependencies | Acceptance Criteria Summary | Status |
 |---|---|---|---|---|---|
-| `FEAT-101` | Real-Time SSE Order Tracking Updates | Phase 1 / 4 | `FEAT-012` | Browser `EventSource` updates order stepper live without manual refresh | `NOT STARTED` |
+| `FEAT-101` | Real-Time SSE Order Tracking Updates | Phase 1 / 4 | `FEAT-012` | Browser `EventSource` updates order stepper live without manual refresh | `IMPLEMENTED` (backend SSE route `/api/orders/:orderId/stream`; UI pending Phase 4) |
 | `FEAT-102` | Persisted Conversation History Sidebar | Phase 3 / 4 | `FEAT-015` | Users can switch between past conversations and reload history | `NOT STARTED` |
 | `FEAT-103` | Order History & One-Click Reorder Check | Phase 4 | `FEAT-011`, `FEAT-017` | Past orders display snapshots; reorder checks current open/safety rules | `NOT STARTED` |
 | `FEAT-104` | Visible Tool-Call Inspector Drawer | Phase 4 | `FEAT-016` | Expandable JSON inputs/outputs & latency per MCP tool call | `NOT STARTED` |

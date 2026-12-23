@@ -1,0 +1,27 @@
+{
+  "name": "twiggy-genie",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.10.0",
+  "scripts": {
+    "dev:server": "pnpm --filter @twiggy/server dev",
+    "build": "pnpm --filter @twiggy/shared build && pnpm --filter @twiggy/server build",
+    "typecheck": "pnpm --filter @twiggy/shared typecheck && pnpm --filter @twiggy/server typecheck",
+    "lint": "pnpm --filter @twiggy/shared lint && pnpm --filter @twiggy/server lint",
+    "format": "prettier --write \"apps/server/src/**/*.ts\" \"apps/server/prisma/**/*.ts\" \"apps/server/tests/**/*.ts\" \"packages/shared/src/**/*.ts\"",
+    "format:check": "prettier --check \"apps/server/src/**/*.ts\" \"apps/server/prisma/**/*.ts\" \"apps/server/tests/**/*.ts\" \"packages/shared/src/**/*.ts\"",
+    "db:generate": "pnpm --filter @twiggy/server db:generate",
+    "db:migrate": "pnpm --filter @twiggy/server db:migrate",
+    "db:migrate:deploy": "pnpm --filter @twiggy/server db:migrate:deploy",
+    "db:seed": "pnpm --filter @twiggy/server db:seed",
+    "test": "pnpm --filter @twiggy/shared test && pnpm --filter @twiggy/server test",
+    "test:unit": "pnpm --filter @twiggy/shared test",
+    "test:server": "pnpm --filter @twiggy/server test",
+    "smoke:phase1": "pnpm --filter @twiggy/server smoke:phase1"
+  },
+  "devDependencies": {
+    "@neon/config": "^1.19.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3"
+  }
+}

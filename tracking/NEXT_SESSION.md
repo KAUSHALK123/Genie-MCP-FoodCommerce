@@ -1,31 +1,38 @@
-# Next Session Handover — Starting Phase 1
+# Next Session Handover — Starting Phase 2 (Remote MCP Server)
 
-**Current Status:** Phase 0 (Research, PRD, Architecture & Planning) is COMPLETE and committed locally.  
-**Next Phase:** **Phase 1 — Commerce Backend** (Requires explicit user approval before starting!)
+**Current Status:** Phase 1 (Commerce Backend) is **COMPLETE & VERIFIED**.  
+**Next Phase:** **Phase 2 — Remote MCP Server (`/mcp`)** (Requires explicit user approval before starting!)
 
 ---
 
-## Mandatory Boot Reading for Next Session
+## Mandatory Boot Reading for Phase 2
 1. `AGENTS.md`
-2. `prd/02_FIXED_REQUIREMENTS.md`
-3. `prd/06_DATABASE_DESIGN.md`
-4. `prd/15_API_CONTRACT.md`
-5. `prd/12_DEVELOPMENT_PHASES.md`
-6. `tracking/PROGRESS.md`, `tracking/DECISIONS.md`, `tracking/KNOWN_ISSUES.md`
+2. `prd/02_FIXED_REQUIREMENTS.md` (`REQ-M3-01..10`)
+3. `prd/07_MCP_CONTRACT.md`
+4. `research/MCP_RESEARCH.md`
+5. `tracking/PROGRESS.md`, `tracking/DECISIONS.md` (`ADR-002`, `ADR-003`)
+6. `apps/server/src/services/commerce.ts`
 
 ---
 
-## Immediate Phase 1 Checklist (Once User Approves)
-1. Initialize `pnpm-workspace.yaml` + root `package.json` + `tsconfig.base.json`.
-2. Scaffold `packages/shared` (Zod schemas, allergen alias normalizer, dietary compatibility matrix, Haversine ETA helpers, canonical error codes).
-3. Scaffold `apps/server` (Express 5 + TypeScript + Prisma 7 + Argon2id + `jose` JWT).
-4. Create `prisma/schema.prisma` matching `prd/06_DATABASE_DESIGN.md` and run initial migration against Neon (or local PostgreSQL if Neon URL provided in `.env`).
-5. Implement `scripts/seed.ts` reading `data/twiggy_genie_v1/restaurants.json` and `dishes.json` read-only (verifying `120` restaurants and `3,000` dishes, `spice_level` `0..5`).
-6. Implement Auth (`/api/auth/*`), Profile/Addresses (`/api/profile/*`), Evaluator Token (`POST /api/eval/token`), Catalog/ETA (`/api/restaurants/*`), Cart CRUD + Versioning (`/api/cart/*`), Guardrails, Preview/Confirmation (`order_confirmations`), Atomic `place_order`, Cancellation, and Timestamp-Driven Lifecycle Simulator + SSE (`/api/orders/:id/stream`).
-7. Write and run Vitest + Supertest integration + security tests (`tests/`), update `PROGRESS.md`, `SESSION_LOG.md`, `INTERVIEW_PREP.md`, and commit locally.
+## Phase 2 Reusable Commerce Services Ready for MCP
+All 8 mandatory tools + 5 supporting tools can wrap `apps/server/src/services/commerce.ts` directly without duplicating guardrails or DB logic:
 
----
+| MCP Tool Name | Target Service Function (`apps/server/src/services/commerce.ts`) | Auth Scope | Guardrails Enforced Inside Service |
+|---|---|---|---|
+| `search_restaurants` | `searchRestaurants(input, userId)` | `userId` from Bearer JWT | Filters closed restaurants by default, enforces diet/allergens/ETA |
+| `get_menu` | `getMenu(input, userId)` | `userId` from Bearer JWT | Flags/filters diet, allergens, closed status |
+| `add_to_cart` | `addToCart(userId, input)` | `userId` from Bearer JWT | Open restaurant, diet, normalized allergens, quantity, budget, single-restaurant |
+| `view_cart` | `viewCart(userId)` | `userId` from Bearer JWT | Returns exact paise/rupee totals, ETA, validation issues |
+| `preview_order` | `previewOrder(userId, input)` | `userId` from Bearer JWT | Revalidates all safety checks, mints cryptographic `confirmation_id`, flags `> ₹2,000` |
+| `place_order` | `placeOrder(userId, input)` | `userId` from Bearer JWT | Atomic confirmation lock + revalidation + `> ₹2,000` check + order creation |
+| `track_order` | `trackOrder(userId, orderId)` | `userId` from Bearer JWT | Ownership check + timestamp-driven lifecycle sync |
+| `cancel_order` | `cancelOrder(userId, orderId, input)` | `userId` from Bearer JWT | Ownership check + lifecycle sync + `PLACED`/`ACCEPTED` only |
+| `update_cart_item` | `updateCartItem(userId, dishId, input)` | `userId` from Bearer JWT | Revalidates diet, allergens, open restaurant, budget, bumps `cart.version` |
+| `remove_from_cart` | `removeFromCart(userId, dishId)` | `userId` from Bearer JWT | Ownership check + bumps `cart.version` + invalidates confirmations |
+| `clear_cart` | `clearCart(userId)` | `userId` from Bearer JWT | Clears cart + bumps `cart.version` + invalidates confirmations |
+| `get_user_profile` | `getUserProfile(userId)` | `userId` from Bearer JWT | Returns diet, normalized allergens, default budget, addresses |
+| `get_order_history` | `getOrderHistory(userId, limit)` | `userId` from Bearer JWT | Syncs active orders and returns user-scoped history |
 
-## Prerequisites Needed From User Before/During Phase 1
-- Explicit confirmation: *"Proceed to Phase 1"*.
-- PostgreSQL `DATABASE_URL` and `DIRECT_DATABASE_URL` (Neon free tier recommended) when running migrations/seed. *(Unit tests can start before DB provisioning, integration tests need PostgreSQL.)*
+### Authentication Reuse
+- Mount `/mcp` on `apps/server` (`src/app.ts`) using `authenticateBearerToken(token)` from `apps/server/src/middleware/auth.ts` so tokens issued by both `POST /api/eval/token` and `POST /api/auth/login` work seamlessly on `/mcp`.
