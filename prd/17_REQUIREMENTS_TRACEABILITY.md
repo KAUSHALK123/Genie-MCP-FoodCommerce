@@ -1,7 +1,7 @@
 # 17 — Requirements Traceability & Test Coverage Matrix
 
 > [!NOTE]
-> Phase 2 status: Phases 1 & 2 (`REQ-M1`, `REQ-M2`, `REQ-M3`, deterministic `REQ-M5`, and `REQ-M6-01..02`) are **IMPLEMENTED and VERIFIED**. Phase 3 (`REQ-M4`), Phase 4 (`REQ-M4-09`), and Phase 5 (`REQ-M6-03..05`) remain **proposed**.
+> Phase 3 status: Phases 1, 2, & 3 (`REQ-M1`, `REQ-M2`, `REQ-M3`, backend `REQ-M4`, `REQ-M5`, and `REQ-M6-01..02`) are **IMPLEMENTED and VERIFIED**. Phase 4 (`REQ-M4-09` Web UI) and Phase 5 (`REQ-M6-03..05` 40-intent benchmark) remain **pending**.
 
 ## 1. Module & Test Traceability Matrix
 
@@ -16,8 +16,8 @@
 | `REQ-M2-12..16` | Order TX, tracking, cancel, closed-rest block, lifecycle sim | `FEAT-011`, `FEAT-012` | Phase 1 | `apps/server/src/modules/orders/*` | `cart_guardrails_orders.test.ts` (Tests 1–5), `mcp.test.ts` (Test 3) |
 | `REQ-M3-01..06` | Official MCP SDK, `/mcp` Streamable HTTP, Bearer auth, schemas | `FEAT-013` | Phase 2 | `apps/server/src/mcp/{transport,server,auth,errors,schemas}.ts` | `mcp.test.ts` (Tests 1–2), Inspector CLI |
 | `REQ-M3-07..10` | 8 mandatory + 5 supporting tools, confirmation flow, Inspector CLI | `FEAT-014` | Phase 2 | `apps/server/src/mcp/tools.ts` | `mcp.test.ts` (Tests 2–5), `smoke.phase2.ts`, Inspector CLI |
-| `REQ-M4-01..08` | NL ordering via real `/mcp`, multi-turn, clarify, confirm, no hallucinations | `FEAT-015` | Phase 3 | `apps/server/src/modules/agent/orchestrator.ts` (proposed) | `evals/run_evals.ts` (40 intents) (proposed) |
-| `REQ-M4-09` | Streaming chat, visible tool trace, live cart UI | `FEAT-016`, `FEAT-018` | Phase 3–4 | `apps/web/src/app/chat/*` (proposed) | `tests/e2e/ordering.spec.ts` (proposed) |
+| `REQ-M4-01..08` | NL ordering via real `/mcp`, multi-turn, clarify, confirm, no hallucinations | `FEAT-015` | Phase 3 | `apps/server/src/modules/agent/*` | `agent.test.ts` (7 tests) + `live.groq.ts` (15/15 live scenarios) |
+| `REQ-M4-09` | Streaming chat API, visible tool trace, recommendations, cart sync (UI in Phase 4) | `FEAT-016`, `FEAT-102` | Phase 3–4 | `apps/server/src/modules/agent/chat.routes.ts` (+ Phase 4 `apps/web`) | `agent.test.ts` + `live.groq.ts` (SSE); `apps/web` E2E in Phase 4 |
 | `REQ-M5-01..03` | Deterministic allergen, diet, budget blocks | `FEAT-009` | Phase 1–2 | `packages/shared/src/utils/guardrails.ts`, `src/modules/guardrails/*` | `guardrails.test.ts`, `cart_guardrails_orders.test.ts`, `mcp.test.ts` |
 | `REQ-M5-04,07,08,10` | `> ₹2,000` gate, confirmation replay/race/revalidation | `FEAT-010`, `FEAT-011` | Phase 1–2 | `confirmations/confirmation.service.ts`, `orders/order.service.ts` | `cart_guardrails_orders.test.ts`, `mcp.test.ts` (Tests 3–4) |
 | `REQ-M5-05` | Prompt injection backend protections (full LLM eval in Phase 3/5) | `FEAT-009`, `FEAT-015` | Phase 1–5 | `mcp/tools.ts` (`description_untrusted`), `orders/order.service.ts` | `security.test.ts` (Test 3), `mcp.test.ts` (Test 5) + Phase 3/5 LLM evals |

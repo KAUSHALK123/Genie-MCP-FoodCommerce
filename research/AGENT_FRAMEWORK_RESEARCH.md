@@ -49,6 +49,8 @@ Flow verified in `@ai-sdk/mcp` documentation (`ai-sdk.dev`):
 
 ---
 
-## 4. Compatibility Note for Phase 3
+## 4. Phase 3 Implementation Notes (`ai@7.1.17` + `@ai-sdk/mcp@2.0.121`)
 
-- `ai@7.1.17` and `@ai-sdk/mcp@2.0.121` were verified on npm on `2026-12-22`. Exact method names (`stepCountIs` vs `maxSteps`, `toUIMessageStreamResponse` vs `pipeUIMessageStreamToResponse`) must be verified against installed TypeScript types in Phase 3 before coding, since AI SDK v5→v7 evolved streaming helpers.
+- Exact v7 signatures verified during Phase 3 implementation: `streamText` takes `stopWhen: stepCountIs(env.AGENT_MAX_STEPS)`, `maxRetries: 0` (critical on Groq free tier so transient `429` errors trigger instant fallback rather than sleeping past `AbortSignal.timeout`), `onStepFinish`, and `fullStream` emitting `{ type: "text-delta", text }` and `{ type: "error", error }`.
+- Wrapping `await mcpClient.tools()` per request in `apps/server/src/modules/agent/mcpClient.ts` preserves all dynamically discovered `/mcp` schemas while adding turn-boundary consent enforcement before `place_order`, 2-failure circuit breaking, persisted budget propagation, untrusted bio sanitization, UI SSE event emission (`recommendations`, `cart_sync`, `preview_ready`, `order_placed`), and compact LLM payload projections.
+- Vitest deterministic tests import `MockLanguageModelV4` and `convertArrayToReadableStream` directly from `ai/test`.

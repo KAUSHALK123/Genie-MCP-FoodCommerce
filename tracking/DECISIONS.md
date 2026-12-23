@@ -85,3 +85,10 @@
 - **Selected Approach:** Stateless `StreamableHTTPServerTransport({ sessionIdGenerator: undefined })` creating a fresh request-scoped `McpServer` bound to verified `auth.userId` per `POST /mcp`, returning `405 Method Not Allowed` on `GET /mcp` and `DELETE /mcp` per MCP spec.
 - **Reasoning:** Eliminates in-memory session leaks, prevents session hijacking, guarantees horizontal/restart resilience, and keeps 100% of commerce state persisted in PostgreSQL.
 - **Approval Status:** Implemented & Verified in Phase 2 (`ADR-002` & `ADR-003` finalized).
+
+---
+
+### ADR-011: Groq Primary with Mid-Turn Per-Step Fallback & Compact LLM Projections
+- **Context:** Groq's free tier enforces `8,000` TPM **per model** (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`), and AI SDK's default `maxRetries: 2` sleeps `> 25s` on `429` before throwing, hitting `AGENT_TIMEOUT_MS`. Meanwhile verbose restaurant search JSON (~1,600 tokens) rapidly exhausts single-model TPM during multi-step tool chains.
+- **Selected Approach:** Set `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-120b` (`reasoningEffort: "low"`), `maxRetries: 0` on Groq `streamText`, capture completed tool steps via `onStepFinish` to resume cleanly mid-turn on `openai/gpt-oss-20b` / `qwen/qwen3.8-27b` without repeating cart mutations, and strip redundant `_paise`/extra catalog bloat from LLM-facing payloads inside `compactResultForLlm` while preserving full objects for UI SSE events.
+- **Approval Status:** Implemented & Verified in Phase 3 (`15/15` live Groq scenarios passed, avg `3,865 ms`).

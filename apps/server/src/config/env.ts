@@ -32,6 +32,17 @@ const envSchema = z.object({
   HIGH_VALUE_THRESHOLD_PAISE: z.coerce.number().int().positive().default(200_000),
   WEB_APP_URL: z.string().default("http://localhost:3000"),
   SIM_TIME_SCALE: z.coerce.number().positive().default(1),
+  LLM_PROVIDER: z.enum(["google", "groq"]).default("groq"),
+  LLM_MODEL: z.string().trim().min(1).default("openai/gpt-oss-120b"),
+  GEMINI_API_KEY: z.string().optional().default(""),
+  GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional().default(""),
+  FALLBACK_LLM_PROVIDER: z.enum(["google", "groq", "none"]).default("groq"),
+  FALLBACK_LLM_MODEL: z.string().trim().min(1).default("openai/gpt-oss-20b"),
+  GROQ_API_KEY: z.string().optional().default(""),
+  MCP_SERVER_URL: z.string().url().optional(),
+  AGENT_MAX_STEPS: z.coerce.number().int().min(1).max(20).default(8),
+  AGENT_TIMEOUT_MS: z.coerce.number().int().min(3000).max(120000).default(25000),
+  AGENT_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(128).max(8192).default(1024),
 });
 
 export type AppEnv = z.infer<typeof envSchema> & {

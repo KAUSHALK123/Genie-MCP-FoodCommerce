@@ -28,6 +28,9 @@ export async function resetTestUserData(): Promise<void> {
   const prisma = getPrisma();
   // Delete only user-generated data; never touch catalog (restaurants/dishes)
   await prisma.$transaction([
+    prisma.toolExecutionLog.deleteMany(),
+    prisma.conversationMessage.deleteMany(),
+    prisma.conversation.deleteMany(),
     prisma.orderStatusEvent.deleteMany(),
     prisma.orderItem.deleteMany(),
     prisma.order.deleteMany(),

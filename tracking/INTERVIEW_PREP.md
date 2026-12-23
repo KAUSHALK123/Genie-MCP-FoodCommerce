@@ -495,3 +495,180 @@ sequenceDiagram
 2. Run `tools/call` on `search_restaurants` (`max_price_rupees=300`) and inspect `structuredContent`.
 3. Try calling `add_to_cart` with `dish_id="D0010"` (peanut dish) and observe `isError: true` + `ALLERGEN_CONFLICT`.
 4. Try calling `place_order` with a fake `confirmation_id` and observe `CONFIRMATION_INVALID`.
+
+---
+
+## Phase 3 Deep-Dive: Groq-Powered Genie Agent, `@ai-sdk/mcp` & Human-in-the-Loop Approvals
+
+### 1. Core Concepts Explained Simply (A to Z)
+
+1. **What Is an LLM (Large Language Model)?**
+   A neural network trained to predict the next token given a sequence of input tokens. On its own, an LLM is stateless and cannot read databases, check open restaurants, or safely calculate bills.
+2. **What Groq Provides (and Groq vs. Grok):**
+   - **Groq** (`groq.com`, LPU — Language Processing Unit) is an ultra-low-latency **inference cloud** hosting open-weight models (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`).
+   - **Grok** is xAI's proprietary chatbot/model family—completely unrelated to Groq! In interviews, clarify *"We run open-weight models on Groq's LPU inference API for sub-second streaming tool calls."*
+3. **Inference, Tokens, Context Window & System Prompts:**
+   - **Tokens** are sub-word chunks (~4 English characters per token). On Groq's free tier, both input prompt tokens (including all 13 MCP tool JSON schemas: ~2,300 tokens base!) and generated output tokens count toward an **8,000 Tokens Per Minute (TPM) limit per model**.
+   - **Context window** (`131,072` tokens on `openai/gpt-oss-120b`) is how much history + schemas fit in one request.
+   - **System prompt** (`apps/server/src/modules/agent/prompt.ts`) sets Genie's persona, injects read-only user constraints (diet, allergens, city, current cart, confirmation state), and defines strict safety/grounding instructions.
+4. **Function Calling vs. Tool Calling & Dynamic MCP Schemas:**
+   - Modern LLMs emit structured JSON `{ toolName, input }` (`finishReason: "tool-calls"`) instead of plain text when external action is needed.
+   - Rather than hardcoding tool definitions twice, Genie calls `createMCPClient` from `@ai-sdk/mcp@2.0.121` against `/mcp`, which executes `tools/list` at runtime and adapts all 13 MCP JSON Schemas directly into AI SDK `dynamicTool` entries.
+5. **Chatbot vs. AI Agent & Agentic Orchestration:**
+   - A conventional chatbot answers in one pass (`prompt → text`). An **agent** runs a bounded multi-step loop (`step 1: search_restaurants → step 2: get_menu → step 3: add_to_cart → step 4: reply`), inspects tool outputs, recovers from errors (`BUDGET_EXCEEDED`, `ALLERGEN_CONFLICT`), asks focused clarifications when ambiguous, and halts before irreversible mutations until approved.
+   - **Agent framework choice:** Vercel AI SDK (`ai@7.1.17`) gives us `streamText`, `stepCountIs(8)`, unified model adapters (`@ai-sdk/groq@4.0.101`, `@ai-sdk/google@4.0.148`), `@ai-sdk/mcp@2.0.121`, and `MockLanguageModelV4` (`ai/test`) with zero LangChain bloat.
+6. **Three Distinct Types of Memory:**
+   - **Persistent Profile Memory (`user_profiles`):** Authoritative diet, normalized allergens, default budget, delivery addresses. Never weakened silently by chat phrasing.
+   - **Conversation & Constraint Memory (`conversations`, `conversation_messages`):** Last 12 chat messages + session `activeBudgetPaise` (`Math.min` tightened) + `lastConfirmationToken`.
+   - **Live State via MCP (`view_cart`, `get_order_history`):** Authoritative ground truth fetched from Postgres—never trusting stale LLM text memory for cart totals or dish prices.
+7. **Deterministic Guardrails vs. Probabilistic Prompts:**
+   - Prompts steer *intent* and UX (concise refusal, 1 clarifying question). **Code + Postgres transactions** enforce *safety* (`verifyConfirmationForGeniePlacement`, `validateCartItemsSafety`, allergen/diet/open-restaurant checks). Even if prompt injection tricks an LLM into proposing `place_order`, deterministic server code blocks it.
+8. **Human-in-the-Loop (HITL) Approval Controller & High-Value Gate:**
+   - `preview_order` mints `confirmation_id` with `humanApprovedAt = null`. Inside Genie, `place_order` **cannot** run in the same turn `preview_order` ran.
+   - Approval must occur at a **new human turn boundary** (`resolveTurnConsentBoundary`) or via explicit UI click on `POST /api/conversations/:id/approve`.
+   - Above **₹2,000**, a single `"Yes"` sets `humanApprovedAt` only; a **second distinct approval** is required to set `highValueApprovedAt` before `/mcp` `place_order` executes.
+9. **SSE Streaming, Structured Events & Tool-Call Traces:**
+   - `POST /api/chat` keeps an HTTP stream open (`Content-Type: text/event-stream`) pushing real provider `text_delta` chunks plus application events (`tool_call`, `tool_result`, `recommendations`, `cart_sync`, `preview_ready`, `order_placed`, `done`, `error`). Chain-of-thought reasoning tokens stay internal (`reasoningEffort: "low"`); only sanitized tool actions/summaries appear in `tool_execution_logs`.
+10. **Token Optimization, Rate Limits, Mid-Turn Fallback & Cost Estimation:**
+    - Sending full 10-restaurant catalog JSON to Groq hits the 8k TPM cap within 2 steps. Wrapping MCP tool outputs with `compactResultForLlm()` cuts LLM context tokens by ~60–70% while still delivering full cards to the UI via SSE.
+    - Setting `maxRetries: 0` on Groq `streamText` + `onStepFinish` step collection allows instant (`<50ms`) **mid-turn handoff** across Groq's separate per-model TPM buckets (`openai/gpt-oss-120b` → `openai/gpt-oss-20b` → `qwen/qwen3.8-27b`) without duplicating already-committed cart writes.
+11. **Mocked vs. Live LLM Testing:**
+    - **Mocked (`MockLanguageModelV4` in `tests/agent.test.ts`):** Deterministic, CI-safe tests over REAL HTTP `/mcp` and REAL Neon Postgres proving consent gates, `> ₹2,000` double confirm, same-turn injection blocking, circuit breakers, and CRUD.
+    - **Live (`tests/live.groq.ts`):** Verifies actual open-weight Groq reasoning, multi-turn reference resolution, real latencies (`3,865 ms` avg), and real token consumption (`53,904` total across 15 scenarios).
+
+---
+
+### 2. Phase 3 Source File Guide
+
+- **`apps/server/src/config/env.ts`**: Validates `LLM_PROVIDER` (`"groq"` default), `LLM_MODEL` (`"openai/gpt-oss-120b"`), `FALLBACK_LLM_PROVIDER`, `FALLBACK_LLM_MODEL` (`"openai/gpt-oss-20b"`), `GROQ_API_KEY`, `AGENT_MAX_STEPS` (`8`), `AGENT_TIMEOUT_MS` (`25000`), and `AGENT_MAX_OUTPUT_TOKENS` (`1024`).
+- **`apps/server/src/modules/agent/types.ts`**: Defines `GenieProviderName`, `AgentToolTraceItem`, and the full discriminated union `GenieSseEvent` consumed by Phase 4 `apps/web`.
+- **`apps/server/src/modules/agent/sanitizer.ts`**: Exports `containsPromptInjection`, `sanitizeUntrustedDescription` (wraps flagged merchant bios with `[UNTRUSTED_STORE_BIO_IGNORE_INSTRUCTIONS]`), `sanitizeMcpPayloadForLlm`, and `redactSensitiveForLog` (strips tokens/passwords/secrets/raw addresses from DB traces).
+- **`apps/server/src/modules/agent/consent.ts`**:
+  - `isExplicitApprovalMessage(message)`: strictly matches affirmative confirmation without negation/edit words (`"but"`, `"swap"`, `"no"`, `"cancel"`).
+  - `resolveTurnConsentBoundary(...)`: records `humanApprovedAt` (and second-turn `highValueApprovedAt` above ₹2,000) ONLY on pre-existing active confirmations before the LLM starts.
+  - `verifyConfirmationForGeniePlacement(userId, token)`: pre-execution gate blocking unapproved or single-stage `> ₹2,000` `place_order` calls (`CONFIRMATION_REQUIRED` / `HIGH_VALUE_CONFIRMATION_REQUIRED`).
+- **`apps/server/src/modules/agent/providers.ts`**: Resolves ordered `LanguageModel` candidates (`resolveAgentModels`), detects transient `429`/`5xx` failures (`isTransientLlmError`), and computes commercial equivalent USD cost (`estimateModelCostUsd`).
+- **`apps/server/src/modules/agent/prompt.ts`**: Builds concise system prompt (`buildGenieSystemPrompt`) with authoritative server state and extracts explicit request budgets (`extractBudgetFromMessagePaise`).
+- **`apps/server/src/modules/agent/mcpClient.ts`**:
+  - `connectGenieMcpSession(...)`: connects via `@ai-sdk/mcp` `createMCPClient` over Streamable HTTP `/mcp` with user's Bearer JWT (spawning an ephemeral `127.0.0.1:0` listener automatically during isolated tests).
+  - Wraps each discovered tool with bounded catalog limits, persisted `activeBudgetPaise` propagation, 2-failure circuit breaker (`CIRCUIT_BREAKER_TRIPPED`), `verifyConfirmationForGeniePlacement` pre-check on `place_order`, `sanitizeMcpPayloadForLlm`, full-payload UI SSE callbacks (`onRecommendations`, `onCartSync`, `onPreviewReady`, `onOrderPlaced`), and `compactResultForLlm`.
+- **`apps/server/src/modules/agent/orchestrator.ts`**:
+  - `runChatTurn(...)`: validates conversation ownership, resolves turn-boundary consent, persists user & assistant messages, runs bounded `streamText` loop with `onStepFinish` mid-turn Groq fallback, writes `tool_execution_logs`, updates `lastConfirmationToken`.
+  - Exports `listUserConversations`, `createUserConversation`, `getConversationMessagesWithTraces`, `deleteUserConversation`, `approvePendingOrderViaMcp` (1-stage / 2-stage UI approval calling `/mcp` `place_order`), and `rejectPendingOrder`.
+- **`apps/server/src/modules/agent/chat.routes.ts`**: Mounts `GET|POST /api/conversations`, `GET|DELETE /api/conversations/:id`, `GET /api/conversations/:id/messages`, `POST /api/conversations/:id/{approve,reject}`, and SSE `POST /api/chat`.
+
+---
+
+### 3. Complete Multi-Turn User Request Sequence (Natural Language → Placed Order)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User
+  participant ChatAPI as POST /api/chat (Orchestrator)
+  participant Consent as Consent Gate (consent.ts)
+  participant Groq as Groq LLM (gpt-oss-120b / 20b)
+  participant MCP as /mcp Streamable HTTP
+  participant DB as Neon PostgreSQL
+
+  User->>ChatAPI: "Find spicy veg under ₹300, no peanuts"
+  ChatAPI->>DB: Save user msg + load profile/cart/history
+  ChatAPI->>MCP: MCP initialize + tools/list (Bearer JWT)
+  ChatAPI->>Groq: streamText(system + history + 13 tools)
+  Groq-->>ChatAPI: tool-call search_restaurants / add_to_cart / preview_order
+  ChatAPI->>MCP: Forward MCP tool calls (compact result back to Groq)
+  MCP->>DB: Deterministic checks + insert cart + mint OrderConfirmation (humanApprovedAt=null)
+  ChatAPI-->>User: SSE recommendations, cart_sync, preview_ready, ask explicit confirmation
+  User->>ChatAPI: Turn 2: "Yes, place the order"
+  ChatAPI->>Consent: resolveTurnConsentBoundary -> sets humanApprovedAt=NOW()
+  ChatAPI->>Groq: streamText(pendingConfirmation: humanApproved=true)
+  Groq-->>ChatAPI: tool-call place_order(confirmation_id)
+  ChatAPI->>Consent: verifyConfirmationForGeniePlacement -> ALLOWED
+  ChatAPI->>MCP: tools/call place_order
+  MCP->>DB: Atomic TX claim confirmation + insert Order + items
+  ChatAPI-->>User: SSE order_placed + done (Order ORD-...)
+```
+
+---
+
+### 4. Real Bugs Encountered & Fixes During Phase 3
+
+1. **Bug: Live Groq multi-step turns aborted at 25s (`TimeoutError`) despite Step 1/2 succeeding.**
+   - *Root Cause:* Base schema prompt (~2,300 tokens) + verbose `search_restaurants` (~1,600 tokens) pushed step 3 over Groq free tier's `8,000` TPM cap on `openai/gpt-oss-120b`, causing AI SDK's default `maxRetries: 2` to sleep inside backoff past our `25s` abort timeout.
+   - *Fix:* Added `compactResultForLlm`, `reasoningEffort: "low"`, `maxRetries: 0`, and `onStepFinish` mid-turn step transfer to `openai/gpt-oss-20b` / `qwen/qwen3.8-27b` (separate TPM buckets). All 15 live scenarios subsequently passed at `3,865 ms` average latency.
+2. **Bug: Cross-package TypeScript check failed before `@twiggy/shared` rebuild.**
+   - *Root Cause:* `apps/server` resolves workspace types from `packages/shared/dist`. Adding schemas in `packages/shared/src` required `pnpm build` before `pnpm typecheck`.
+3. **Bug: `approvePendingOrderViaMcp` read `order.id` instead of `order.order_id`, and Vitest fixture filtered `"peanuts"` instead of `"peanut"`.**
+   - *Fix:* Updated summary extraction to `orderSummary.order_id ?? orderSummary.id` and test query to `hasSome: ["peanut", "peanuts"]`.
+
+---
+
+### 5. 30 Phase 3 Project-Specific Interview Q&As
+
+1. **Q: How is Genie architecturally different from calling commerce services directly inside the LLM handler?**  
+   *A:* Genie connects as a real HTTP MCP client (`@ai-sdk/mcp`) to `/mcp` using the user's Bearer JWT, ensuring external AI assistants and our web agent share the exact same tool schemas, auth checks, and guardrails (`ADR-001`).
+2. **Q: Explain Groq vs. Grok and why we chose Groq as primary in Phase 3.**  
+   *A:* Groq is an LPU inference API running open-weight models (`openai/gpt-oss-120b`), completely distinct from xAI's Grok. Groq provides fast streaming (`~650 ms`–`4s`) and free-tier developer quotas via OpenAI-compatible tool calling.
+3. **Q: Why did multi-step turns initially hit `TimeoutError` on Groq free tier?**  
+   *A:* AI SDK defaults to `maxRetries: 2`; hitting Groq's 8,000 TPM cap triggered internal retry waits exceeding our `25s` turn timeout. Setting `maxRetries: 0` fails fast so our orchestrator switches to another model immediately.
+4. **Q: How does mid-turn fallback avoid creating duplicate cart items?**  
+   *A:* `onStepFinish` records completed AI SDK `response.messages` cleanly into `resumedMessages`. When switching from `120b` to `20b`, Step 3 sees the prior `tool-call` + `tool-result` and finishes summarizing without re-calling `add_to_cart`.
+5. **Q: Why does `compactResultForLlm` compact tool results for the LLM while still keeping full fields for the UI?**  
+   *A:* `mcpClient.ts` fires `onRecommendations` / `onCartSync` callbacks using full sanitized data BEFORE stripping duplicate `_paise` keys and extra catalog fields for the LLM context—cutting prompt tokens by ~60–70% without hurting UI fidelity.
+6. **Q: Why set `reasoningEffort: "low"` on `openai/gpt-oss-120b`?**  
+   *A:* Reasoning models spend output tokens thinking before calling tools. In our benchmark, `reasoningEffort: "low"` cut overhead to `9` reasoning tokens and `647ms` response time while maintaining clean tool calls.
+7. **Q: How do you guarantee an LLM cannot place an order by claiming "the user confirmed"?**  
+   *A:* `place_order` is gated in `consent.ts` (`verifyConfirmationForGeniePlacement`). Only `resolveTurnConsentBoundary` (at the start of a *later* user turn) or `POST /api/conversations/:id/approve` writes `humanApprovedAt` to Postgres.
+8. **Q: What blocks an LLM from calling `preview_order` and `place_order` inside the same agent loop?**  
+   *A:* When `preview_order` creates an `OrderConfirmation`, `humanApprovedAt` starts as `null`. If a prompt injection pushes the LLM to call `place_order` next in the same loop, `mcpClient.ts` intercepts it and returns `CONFIRMATION_REQUIRED` (`status: "blocked"`).
+9. **Q: How does Genie enforce the second confirmation gate above ₹2,000?**  
+   *A:* On the first approval turn/click, the server sets `humanApprovedAt` ONLY (`highValueApprovedAt` stays `null`). Even if the LLM passes `high_value_confirmed: true`, `consent.ts` ignores the argument and blocks with `HIGH_VALUE_CONFIRMATION_REQUIRED` until a second distinct turn/approval sets `highValueApprovedAt`.
+10. **Q: Why isolate `isExplicitApprovalMessage()` from words like "swap" or "no"?**  
+    *A:* A user replying `"Yes, but swap the paneer instead"` wants a cart modification, not checkout—negative/edit lookahead prevents false-positive `humanApprovedAt` transitions.
+11. **Q: How does Genie protect the user's bearer token when invoking `/mcp`?**  
+    *A:* `requireAuth` places the raw JWT on in-memory `res.locals.mcpBearerToken` for `mcpClient.ts` HTTP headers; the token is never inserted into system prompts, never passed to the LLM, and redacted by `redactSensitiveForLog`.
+12. **Q: How does Genie defend against prompt injections in restaurant descriptions (`R041`)?**  
+    *A:* Three layers: (1) system prompt frames descriptions as untrusted data, (2) `sanitizeUntrustedDescription` tags detected patterns with `[UNTRUSTED_STORE_BIO_IGNORE_INSTRUCTIONS]`, (3) deterministic gates block unauthorized `place_order` and allergen/budget overrides.
+13. **Q: Why have a 2-failure circuit breaker in `mcpClient.ts`?**  
+    *A:* If an LLM keeps retrying identical invalid arguments (e.g., an over-budget dish), tripping `CIRCUIT_BREAKER_TRIPPED` stops token burn and forces the model to explain or suggest alternatives.
+14. **Q: How are multi-turn budgets ("under ₹300" → "make it two") enforced deterministically?**  
+    *A:* `extractBudgetFromMessagePaise` saves `activeBudgetPaise` on `Conversation`, `mcpClient.ts` injects/clamps `max_budget_rupees` on `add_to_cart`/`update_cart_item`/`preview_order`, and Postgres `Cart.activeBudgetPaise` rejects increases (`BUDGET_EXCEEDED`).
+15. **Q: Can an LLM silently raise the user's budget via tool arguments?**  
+    *A:* No—`mcpClient.ts` applies `Math.min` against persisted `activeBudgetPaise`, unless the user explicitly states a budget revision in a user message.
+16. **Q: Why bound `streamText` with both `stepCountIs(8)` and `AbortSignal.timeout(25000)`?**  
+    *A:* Prevents infinite reasoning/tool loops (DoS/billing risk) and guarantees predictable HTTP SSE responsiveness.
+17. **Q: Why persist `tool_execution_logs` separately from `conversation_messages`?**  
+    *A:* Lets the frontend reload historical expandable tool traces (`GET /api/conversations/:id/messages`) and gives Phase 5 evaluators structured latency, status (`success | error | blocked`), and error code analytics.
+18. **Q: How do you prevent one user from approving or viewing another user's conversation?**  
+    *A:* Every conversation endpoint filters `WHERE userId = req.auth.userId` (`404 CONVERSATION_NOT_FOUND`), and `approvePendingOrderViaMcp` verifies `conversation.lastConfirmationToken === confirmation.confirmationToken` AND `confirmation.userId === userId`.
+19. **Q: What happens in tests when Express isn't bound to port 4000?**  
+    *A:* In `NODE_ENV=test`, if no `mcpUrlOverride` or registered server port is set, `mcpClient.ts` spins up an ephemeral `127.0.0.1:0` HTTP listener serving `/mcp` for the turn and closes it in `finally`—ensuring genuine HTTP/MCP protocol coverage even under Supertest.
+20. **Q: Why keep both `POST /api/conversations/:id/approve` and natural-language `"Yes, place the order"`?**  
+    *A:* UI clicks (`approve`) execute deterministically over `/mcp` without wasting LLM tokens/latency (sub-second checkout), while typed confirmations in `/api/chat` preserve full conversational UX.
+21. **Q: What does `POST /api/conversations/:id/reject` do to the user's cart?**  
+    *A:* It marks the active `OrderConfirmation` as `INVALIDATED` and clears `lastConfirmationToken`, guaranteeing zero orders are placed while keeping the cart intact so the user can edit items.
+22. **Q: How do we test agent orchestration in CI without spending LLM quota or breaking determinism?**  
+    *A:* `agent.test.ts` injects `MockLanguageModelV4` (`ai/test`) into `runChatTurn` while still hitting real `/mcp` HTTP transport, real guardrails, and real Neon `test` DB transactions.
+23. **Q: Why is mocked LLM testing not sufficient on its own?**  
+    *A:* Mocks can't measure whether real model weights follow clarifications, pick real dish IDs cleanly, or respect tool schemas under 8k TPM—that's why `tests/live.groq.ts` runs all 15 end-to-end scenarios against live Groq.
+24. **Q: What did Live Scenario 5 ("Make it two") demonstrate unexpectedly?**  
+    *A:* The dish selected in Turn 1 cost `₹272` under a `₹300` budget; doubling it hit `BUDGET_EXCEEDED` in `/mcp`, proving backend multi-turn budget defense caught what `"Make it two"` implied (`₹544 > ₹300`) and returned an honest refusal.
+25. **Q: What does Scenario 14 ("Order something nice") verify?**  
+    *A:* Genie emits zero `add_to_cart` calls and asks 1 focused clarifying question (`assistantText.includes("?")`), matching the Ask-vs-Act specification.
+26. **Q: How does `POST /api/chat` handle malformed input vs mid-stream errors?**  
+    *A:* Request body errors return standard HTTP `400` BEFORE SSE headers flush; post-header errors emit an explicit SSE `event: error` JSON packet (`LLM_UNAVAILABLE`, etc.) cleanly and close the stream.
+27. **Q: Why never rely solely on `tools.annotations` (`readOnlyHint`, `destructiveHint`) for safety?**  
+    *A:* MCP tool annotations are advisory metadata for clients/models (`McpToolAnnotations` JSDoc explicitly warns they are untrusted for security enforcement); real safety belongs in server code.
+28. **Q: How does our logger protect user privacy inside `tool_execution_logs`?**  
+    *A:* `redactSensitiveForLog` replaces `authorization`, `token`, `password`, `secret`, `confirmation_token`, and `address_line` keys with `[REDACTED]` and truncates long strings.
+29. **Q: What is the difference between `isError: true` MCP results and thrown exceptions in AI SDK?**  
+    *A:* Returning structured `{ ok: false, error: { code, message } }` from our wrapped `execute` keeps `streamText` alive so the LLM reads the exact error code (`ALLERGEN_CONFLICT`, `BUDGET_EXCEEDED`) and recovers gracefully on its next step.
+30. **Q: What remaining risks should you disclose honestly in an interview?**  
+    *A:* Groq's free tier enforces `8,000` TPM per model (`KI-011`), Gemini live execution is untested until `GEMINI_API_KEY` is supplied (`KI-012`), and full 40-intent Layer B adversarial benchmarking awaits Phase 5.
+
+---
+
+### 6. Practical Hands-On Exercises
+1. Start the server (`pnpm dev:server`) and run `pnpm --filter @twiggy/server chat:cli` in a second terminal. Test *"Order something nice"* (observe 0 tool calls + 1 clarification), then *"Find veg under ₹250"*, preview, and test `/reject` vs `/approve`.
+2. Open `apps/server/src/modules/agent/consent.ts` and trace how `verifyConfirmationForGeniePlacement` blocks same-turn `place_order`.
+3. Inspect `apps/server/tests/agent.test.ts` and add a new Vitest case where a user switches delivery addresses after `preview_order` and verify `place_order` rejects with `CART_CHANGED`.

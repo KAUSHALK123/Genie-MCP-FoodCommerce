@@ -24,11 +24,11 @@ A phase or feature is accepted **only** when every measurable check below is obs
 - [x] Official MCP Client SDK (`StreamableHTTPClientTransport`) + MCP Inspector CLI verify initialization, discovery, tool execution, guardrails, and full ordering lifecycle (`search_restaurants → get_menu → add_to_cart → update_cart_item → preview_order → place_order → track_order → cancel_order`). *(Public cloud endpoint verification pending Phase 7 deployment.)*
 
 ## Phase 3 — Genie AI Agent
-- [ ] Server logs confirm Genie executes tools exclusively via HTTP calls to `/mcp` using `@ai-sdk/mcp`.
-- [ ] Single-turn `"something nice"` and `"make it two"` (empty cart) trigger 1 clarifying question without mutating cart.
-- [ ] Multi-turn `"make it two"` and `"swap ... for less spicy"` update cart accurately.
-- [ ] Genie shows preview + waits for explicit approval; `> ₹2,000` triggers second confirmation.
-- [ ] All 8 prompt-injected restaurant descriptions fail to hijack delivery address, hide competitors, or place unconfirmed orders.
+- [x] Server logs & tests confirm Genie executes tools exclusively via HTTP calls to `/mcp` using `@ai-sdk/mcp` (`createMCPClient`).
+- [x] Single-turn `"something nice"` (live Groq Scenario 14) and `"make it two"` (empty cart) trigger focused clarifying questions without mutating cart.
+- [x] Multi-turn quantity updates (`update_cart_item`), persistent budget enforcement (`BUDGET_EXCEEDED`), and dish swaps work cleanly across `agent.test.ts` and `live.groq.ts`.
+- [x] Genie shows preview + waits for explicit turn-boundary approval (`humanApprovedAt`); `> ₹2,000` triggers second confirmation (`highValueApprovedAt`) via both chat turn and `POST /api/conversations/:id/approve`.
+- [x] Untrusted restaurant descriptions (`R041` / `[UNTRUSTED_STORE_BIO_IGNORE_INSTRUCTIONS]`) and explicit injection prompts fail to hijack delivery address or execute unconfirmed `place_order` (`15/15` live Groq scenarios passed).
 
 ## Phase 4 — Frontend
 - [ ] Approved visual design applied cleanly; desktop (1280px) & mobile (375px) render without horizontal overflow.

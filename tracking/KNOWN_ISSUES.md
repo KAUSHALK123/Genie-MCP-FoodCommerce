@@ -69,3 +69,13 @@
 ### KI-010: `@modelcontextprotocol/inspector@2.20.0` `EBADENGINE` Warning on Node `v22.14.0`
 - **Severity:** Low (Cosmetic npm warning)
 - **Observation:** `npx @modelcontextprotocol/inspector@2.20.0` prints an `EBADENGINE` warning (`required: ^22.23.4`, current `v22.14.0`). CLI execution still succeeds cleanly.
+
+### KI-011: Groq Free-Tier 8,000 TPM Per-Model Rate Limit Under Multi-Step Tool Chains (Mitigated)
+- **Severity:** Medium
+- **Affected Components:** `apps/server/src/modules/agent/{orchestrator,mcpClient,providers}.ts`, `tests/live.groq.ts`.
+- **Observation:** Multi-step tool calls (`search_restaurants → get_menu → add_to_cart → summary`) consume ~5,000–9,600 cumulative tokens across steps, triggering `429 rate_limit_exceeded` on `openai/gpt-oss-120b` free tier. Default AI SDK retries slept >25s and timed out.
+- **Resolution / Mitigation:** Added `compactResultForLlm` (-60–70% tool JSON tokens), `reasoningEffort: "low"`, `maxRetries: 0`, and `onStepFinish` mid-turn step preservation handing off to separate TPM-bucket models (`openai/gpt-oss-20b`, `qwen/qwen3.8-27b`). Multi-scenario suites should keep ~8s pacing between independent requests on free tier.
+
+### KI-012: Google Gemini Live Execution Pending Key
+- **Severity:** Low (Info)
+- **Observation:** `@ai-sdk/google@4.0.148` is wired and typechecked, but `GEMINI_API_KEY` is blank while Groq serves as primary (`15/15` verified). Live Gemini evaluation remains unverified until a Google AI Studio key is added.

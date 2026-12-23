@@ -25,12 +25,13 @@ A conventional chatbot maps `prompt → text completion` in a single pass. **Gen
    - `stopWhen: stepCountIs(8)` (max 8 tool-calling steps per user turn).
    - Turn timeout: `25,000 ms`.
    - Duplicate/identical failing tool-call circuit breaker (if same tool + same args fails twice, abort loop and explain error).
-5. **Provider Strategy:**
-   - Primary: `@ai-sdk/google` (Gemini Flash-class model via `LLM_MODEL`).
-   - Fallback: `@ai-sdk/groq` (`FALLBACK_LLM_MODEL`) on `429` / `5xx` transient failure (before streaming tokens have been committed).
-6. **Streaming & Trace Persistence:**
-   - Streams assistant text deltas + tool-call/tool-result events + `cart_sync` + `preview_ready` events via SSE/UI stream to `apps/web`.
-   - Logs token usage, latency, estimated cost, and redacted tool traces to PostgreSQL.
+5. **Provider Strategy (Verified Phase 3):**
+   - Primary: `@ai-sdk/groq@4.0.101` (`LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-120b`, `reasoningEffort: "low"`, `maxRetries: 0`).
+   - Automatic Mid-Turn Fallback: `openai/gpt-oss-20b` → `qwen/qwen3.8-27b` (plus optional Google Gemini `@ai-sdk/google@4.0.148` when `GEMINI_API_KEY` is configured). Because Groq enforces `8,000` TPM **per model**, capturing completed tool steps via `onStepFinish` lets the orchestrator switch models seamlessly mid-turn on transient `429` without re-executing cart/order mutations.
+6. **Streaming, Recommendation Cards & Approval Controls:**
+   - Streams assistant text deltas + tool-call/tool-result events + `recommendations` + `cart_sync` + `preview_ready` + `order_placed` events via SSE (`/api/chat`).
+   - Exposes `POST /api/conversations/:id/approve` (deterministic 1-stage ≤ ₹2,000 or 2-stage > ₹2,000 approval executing `place_order` via `/mcp`) and `POST /api/conversations/:id/reject` (invalidating preview without placing an order).
+   - Logs token usage, latency, estimated cost, and redacted tool traces to PostgreSQL (`conversation_messages`, `tool_execution_logs`).
 
 ---
 

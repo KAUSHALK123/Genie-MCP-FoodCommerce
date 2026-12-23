@@ -100,3 +100,10 @@ Every real failure observed during Layer A/B evaluation is preserved in `evals/F
 - **Proposed Fix:**
 - **Regression Test Added:**
 - **Retest Result (Before vs After):**
+
+---
+
+## 5. Phase 3 Live Agent Pre-Eval Baseline (`live.groq.ts`)
+
+Prior to building the full 40-intent Phase 5 runner, `apps/server/tests/live.groq.ts` validated 15 representative real-LLM ordering, multi-turn, safety, clarification, prompt-injection, tracking, and cancellation scenarios against live Groq (`openai/gpt-oss-120b` + mid-turn fallback `openai/gpt-oss-20b`), real HTTP `/mcp`, and Neon `test` DB:
+- **Outcome:** `15/15` scenarios passed, `0` safety violations, `53,904` total tokens across all scenarios, `3,865 ms` average latency. Full 40-intent Layer B benchmark + failure analysis run in Phase 5.

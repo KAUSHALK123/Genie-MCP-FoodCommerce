@@ -46,6 +46,17 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum MessageRole {
+  user
+  assistant
+}
+
+enum ToolExecutionStatus {
+  success
+  error
+  blocked
+}
+
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique @db.VarChar(255)
@@ -59,9 +70,11 @@ model User {
   profile       UserProfile?
   addresses     UserAddress[]
   authSessions  AuthSession[]
-  cart          Cart?
-  confirmations OrderConfirmation[]
-  orders        Order[]
+  cart              Cart?
+  confirmations     OrderConfirmation[]
+  orders            Order[]
+  conversations     Conversation[]
+  toolExecutionLogs ToolExecutionLog[]
 
   @@index([isEvalUser, expiresAt])
   @@map("users")
@@ -289,4 +302,64 @@ model OrderStatusEvent {
 
   @@unique([orderId, status])
   @@map("order_status_events")
+}
+
+model Conversation {
+  id                    String   @id @default(uuid()) @db.Uuid
+  userId                String   @map("user_id") @db.Uuid
+  title                 String   @db.VarChar(120)
+  activeBudgetPaise     Int?     @map("active_budget_paise")
+  lastConfirmationToken String?  @map("last_confirmation_token") @db.VarChar(96)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages          ConversationMessage[]
+  toolExecutionLogs ToolExecutionLog[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model ConversationMessage {
+  id               String      @id @default(uuid()) @db.Uuid
+  conversationId   String      @map("conversation_id") @db.Uuid
+  role             MessageRole
+  content          String
+  provider         String?     @db.VarChar(32)
+  model            String?     @db.VarChar(80)
+  promptTokens     Int?        @map("prompt_tokens")
+  completionTokens Int?        @map("completion_tokens")
+  estimatedCostUsd Float?      @map("estimated_cost_usd")
+  latencyMs        Int?        @map("latency_ms")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  conversation      Conversation       @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  toolExecutionLogs ToolExecutionLog[]
+
+  @@index([conversationId, createdAt])
+  @@map("conversation_messages")
+}
+
+model ToolExecutionLog {
+  id                String              @id @default(uuid()) @db.Uuid
+  userId            String              @map("user_id") @db.Uuid
+  conversationId    String?             @map("conversation_id") @db.Uuid
+  messageId         String?             @map("message_id") @db.Uuid
+  toolName          String              @map("tool_name") @db.VarChar(64)
+  argsJson          Json                @map("args_json")
+  resultSummaryJson Json                @map("result_summary_json")
+  status            ToolExecutionStatus
+  errorCode         String?             @map("error_code") @db.VarChar(64)
+  durationMs        Int                 @map("duration_ms")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation Conversation?        @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  message      ConversationMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([conversationId, createdAt])
+  @@index([messageId])
+  @@map("tool_execution_logs")
 }

@@ -39,6 +39,8 @@
 
 ---
 
-## 4. Items Marked Unverified (To Confirm in Phase 3)
-- Exact live Gemini Flash model ID and RPM/RPD quota on the user's Google AI Studio key.
-- Tool-calling accuracy comparison between the chosen Gemini Flash model and Groq `openai/gpt-oss-120b` on our 8 MCP tools (especially multi-parameter tool calls and confirmation refusal).
+## 4. Phase 3 Live Verification Results (2026-12-23)
+- **Live Groq `/models` Audit:** Verified `11` models available on the configured key (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `openai/gpt-oss-safeguard-20b`, `qwen/qwen3.8-27b`, `131,072` context each).
+- **Selected Configuration:** Primary `groq` `openai/gpt-oss-120b` (`providerOptions: { groq: { reasoningEffort: "low" } }`, `maxRetries: 0`, `maxOutputTokens: 1024`), automatic mid-turn fallback to `openai/gpt-oss-20b` and `qwen/qwen3.8-27b`.
+- **Measured Behavior Across 15 Live Scenarios (`pnpm --filter @twiggy/server test:live-groq`):** `15/15` passed, `53,904` total tokens across all scenarios, `3,865 ms` average latency. Compacting `search_restaurants` / `get_menu` / `cart` JSON projections returned to the LLM inside `mcpClient.ts` kept per-turn tokens well within Groq's 8,000 TPM per-model free tier, while `onStepFinish` step preservation prevented any duplicate cart mutations during `429` mid-turn model handoffs.
+- **Unverified Item:** Google Gemini AI Studio live run remains untested while `GEMINI_API_KEY` is blank.

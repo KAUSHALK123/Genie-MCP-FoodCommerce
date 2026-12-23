@@ -14,6 +14,7 @@ import { addressesRouter, profileRouter } from "./modules/users/profile.routes.j
 import { dishesRouter, restaurantsRouter } from "./modules/restaurants/catalog.routes.js";
 import { cartRouter } from "./modules/carts/cart.routes.js";
 import { ordersRouter } from "./modules/orders/order.routes.js";
+import { chatRouter, conversationsRouter } from "./modules/agent/chat.routes.js";
 import { mcpRouter } from "./mcp/transport.js";
 
 export function createApp(): Express {
@@ -72,6 +73,8 @@ export function createApp(): Express {
   app.use("/api/dishes", dishesRouter);
   app.use("/api/cart", cartRouter);
   app.use("/api/orders", ordersRouter);
+  app.use("/api/chat", chatRouter);
+  app.use("/api/conversations", conversationsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

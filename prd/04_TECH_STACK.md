@@ -17,8 +17,8 @@ Every version below was checked directly against the npm registry (`npm view`) o
 | **Validation** | Zod | `zod@4.3.6` (verified compatible with `@modelcontextprotocol/sdk@1.32.3`) | Valibot, Joi | Single schema language shared between REST validation, MCP `inputSchema`/`outputSchema`, and AI SDK tool schemas. |
 | **Database & ORM** | PostgreSQL (Neon) + Prisma ORM | `prisma@7.10.1` + `@prisma/adapter-pg@7.10.1` | Drizzle ORM, raw `pg` | Stable v7 with `prisma.config.ts` and `pg` pooler adapter; clean migrations and atomic transactions. |
 | **MCP Server & Tools** | Official MCP TypeScript SDK + MCP Inspector | `@modelcontextprotocol/sdk@1.32.3` (verified), `@modelcontextprotocol/inspector@2.20.0` | `@modelcontextprotocol/server@2.6.0` | Official v1.32.3 SDK selected (`ADR-002`) with `StreamableHTTPServerTransport` + `McpServer.registerTool`; verified compatible with `zod@4.3.6`. |
-| **Agent Orchestration** | Vercel AI SDK + MCP Client | `ai@7.1.17`, `@ai-sdk/mcp@2.0.121` | LangChain JS, custom loop | Native tool calling, streaming, structured output, and built-in `createMCPClient` for Streamable HTTP. |
-| **LLM Providers** | Google Gemini (Primary) + Groq (Fallback) | `@ai-sdk/google@4.0.148`, `@ai-sdk/groq@4.0.101` | OpenAI, Anthropic | Gemini Flash offers a $0 AI Studio free tier + strong tool calling; Groq provides fast open-weight fallback (`openai/gpt-oss-120b`). |
+| **Agent Orchestration** | Vercel AI SDK + MCP Client | `ai@7.1.17`, `@ai-sdk/mcp@2.0.121` (verified Phase 3) | LangChain JS, custom loop | Native tool calling (`maxRetries: 0` + `onStepFinish` mid-turn resume), SSE streaming, and `createMCPClient` over Streamable HTTP `/mcp`. |
+| **LLM Providers** | Groq (Primary) + Gemini (Optional) | `@ai-sdk/groq@4.0.101`, `@ai-sdk/google@4.0.148` (verified Phase 3) | OpenAI, Anthropic | Groq `openai/gpt-oss-120b` (`reasoningEffort: low`) with automatic mid-turn fallback to `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` (`131k` context; free-tier 8,000 TPM per-model buckets). |
 | **Security & Auth** | Argon2id + Signed JWT (`jose`) | `argon2@0.45.3`, `jose@5.x/6.x` | `bcryptjs`, `jsonwebtoken` | Argon2id is OWASP's top password hash; `jose` is standard, zero-native-dep JWT signing/verification. |
 | **Testing** | Vitest + Supertest + Playwright | `vitest@5.1.2` | Jest | Fast TypeScript-native unit/integration tests + real browser E2E tests. |
 | **Deployment** | Vercel (Web) + Railway/Render (Server) + Neon (DB) | Verified free/hobby tiers | Fly.io, AWS ECS | Zero-cost/low-cost student deployment; Neon does not auto-delete DB after 30 days (unlike Render free PG). |
@@ -30,8 +30,8 @@ Every version below was checked directly against the npm registry (`npm view`) o
 1. **Zod v4 vs MCP SDK / AI SDK Peer Dependencies:**
    - `zod@4.6.7` is latest, while some packages in the MCP / AI SDK ecosystem may still expect `zod@^3.24` or `zod/v4` subpaths.
    - **Action in Phase 1/2:** Check `pnpm` peer warnings at install time; if `@modelcontextprotocol/sdk` or `@ai-sdk/mcp` requires Zod v3, pin `zod@^3.24` consistently across the monorepo (recorded in `DECISIONS.md`).
-2. **Gemini & Groq Exact Model IDs (Unverified Live Quotas):**
-   - Specific free-tier RPM/RPD limits depend on the developer's active AI Studio / Groq account tier. Model IDs must be stored in `.env` (`LLM_MODEL`, `FALLBACK_LLM_MODEL`) and verified with a live smoke call at the start of Phase 3.
+2. **Groq Live Quota & Multi-Model Resumption (Verified Phase 3):**
+   - Verified Groq free-tier limits on the configured key (`100` RPD/burst headers, `8,000` TPM **per model**, `131,072` context on `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`). Setting `reasoningEffort: "low"`, compacting MCP payloads inside `mcpClient.ts`, `maxRetries: 0`, and `onStepFinish` mid-turn fallback across models cleanly prevents 25s timeout hangs under TPM throttling.
 3. **Cold Starts on Render vs Railway:**
    - Render Free spins down after 15 min inbound inactivity (30–60s cold start), which could time out external MCP evaluators. Prefer **Railway** (fast wake, \$5/mo free credit) or keep-alive `/health` monitoring during grading.
 4. **Windows Native Build (`argon2`):**

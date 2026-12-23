@@ -19,9 +19,9 @@
 - **Tasks:** Official `@modelcontextprotocol/sdk@1.32.3` integration, stateless Streamable HTTP transport mounted on `/mcp`, per-request Bearer JWT auth + Origin DNS-rebinding guard, 8 mandatory tools + 5 supporting tools with Zod input/output schemas & `structuredContent`, predictable error codes, multi-turn budget persistence across cart tools, real MCP Client SDK integration & smoke tests.
 - **Exit Gate:** Passed (`10/10` unit + `20/20` server/MCP tests + `smoke:phase2` verified).
 
-### Phase 3 — Genie AI Agent (Target: Thursday)
-- **Tasks:** `@ai-sdk/google` + `@ai-sdk/groq` fallback, `@ai-sdk/mcp` client connecting to `/mcp`, system prompt & untrusted-data isolation, bounded tool loop (`maxSteps=8`), conversation & tool-trace persistence, streaming endpoint (`/api/chat`), multi-turn cart edits (`"make it two"`, swaps), 1-question clarification, confirmation state boundary + `> ₹2,000` second gate, error recovery.
-- **Exit Gate:** Genie completes safe, multi-turn ordering workflows through the real remote `/mcp` server without hallucinations or injection failures.
+### Phase 3 — Genie AI Agent (Target: Thursday) — `COMPLETE` (Verified `38/38` unit/integration tests + `15/15` live Groq E2E scenarios)
+- **Tasks:** `@ai-sdk/groq@4.0.101` (`openai/gpt-oss-120b` primary + `openai/gpt-oss-20b` / `qwen/qwen3.8-27b` mid-turn fallback) + `@ai-sdk/google@4.0.148` optional, `@ai-sdk/mcp@2.0.121` client connecting over Streamable HTTP to `/mcp`, untrusted description sanitization (`sanitizeMcpPayloadForLlm`), compact LLM projections (`compactResultForLlm`), bounded tool loop (`maxSteps=8`, `AGENT_TIMEOUT_MS=25000`, `maxRetries=0`), conversation & tool-trace persistence (`20261223170125_phase3_agent_conversations`), SSE streaming (`/api/chat`) with `recommendations` / `cart_sync` / `preview_ready` / `order_placed` events, conversation CRUD + deterministic `/approve` & `/reject` endpoints, turn-boundary confirmation gate + `> ₹2,000` second gate, 7 deterministic agent tests (`agent.test.ts`), and 15 live Groq scenarios (`live.groq.ts`).
+- **Exit Gate:** Passed (`10/10` unit + `28/28` server tests + `15/15` live Groq E2E scenarios verified).
 
 ### Phase 4 — Frontend and User Experience (Target: Thursday → Friday)
 - **Prerequisite:** Explicit user approval of final visual design (colors, typography, branding, motion).

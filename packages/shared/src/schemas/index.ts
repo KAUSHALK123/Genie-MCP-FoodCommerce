@@ -114,3 +114,24 @@ export const placeOrderSchema = z.object({
 export const cancelOrderSchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
+
+export const chatRequestSchema = z.object({
+  conversationId: z.string().uuid().optional(),
+  message: z.string().trim().min(1, "Message cannot be empty.").max(4000),
+  confirmToken: z.string().trim().min(10).max(128).optional(),
+  highValueConfirmed: z.boolean().optional(),
+});
+
+export const createConversationSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+});
+
+export const approveConversationOrderSchema = z.object({
+  confirmation_id: z.string().trim().min(10).max(128).optional(),
+  high_value_confirmed: z.boolean().default(false),
+});
+
+export const rejectConversationOrderSchema = z.object({
+  confirmation_id: z.string().trim().min(10).max(128).optional(),
+  reason: z.string().trim().max(300).optional(),
+});

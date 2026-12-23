@@ -32,7 +32,7 @@ flowchart LR
   MCP --> Commerce["Commerce Service Layer + Guardrails"]
   Server --> Commerce
   Commerce -->|"Prisma ORM (Atomic Transactions)"| DB[("Neon PostgreSQL")]
-  Server -->|"Tool Calling / Streaming"| LLM["LLM Provider (Gemini / Groq)"]
+  Server -->|"Tool Calling / Streaming"| LLM["LLM Provider (Groq / Gemini)"]
 ```
 
 ### Diagram 2: User Authentication Flow

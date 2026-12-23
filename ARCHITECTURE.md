@@ -14,7 +14,7 @@ This file summarizes the high-level architecture of Twiggy Genie. Full specifica
 2. **`apps/server` (Express 5 + TypeScript — Single Deployable Backend Process)**
    - **Commerce REST API (`/api/*`):** Auth (Argon2id + JWT), Profile/Addresses, `POST /api/eval/token`, Restaurant/Menu search, ETA calculator, Cart management, Atomic checkout & confirmation tokens, Timestamp-driven Order Simulator + SSE stream. *(Implemented in Phase 1)*
    - **Remote MCP Server (`/mcp`):** Official `@modelcontextprotocol/sdk@1.32.3` over stateless Streamable HTTP (`apps/server/src/mcp/`) with per-user Bearer JWT auth, Origin DNS-rebinding guard, Zod input/output schemas, `structuredContent`, 8 mandatory tools + 5 supporting tools calling `services/commerce.ts`. *(Implemented in Phase 2)*
-   - **Genie Agent Orchestrator (`/api/chat`):** Vercel AI SDK (`ai`) + Gemini primary / Groq fallback + **`@ai-sdk/mcp` client** connecting over HTTP to `/mcp` with the user's Bearer token. *(Planned for Phase 3)*
+   - **Genie Agent Orchestrator (`/api/chat` & `/api/conversations/*`):** Vercel AI SDK (`ai@7.1.17`) + Groq (`@ai-sdk/groq@4.0.101`, `openai/gpt-oss-120b` primary with automatic mid-turn fallback to `openai/gpt-oss-20b` and `qwen/qwen3.8-27b`) + **`@ai-sdk/mcp@2.0.121` client** connecting over HTTP to `/mcp` with the user's Bearer token, turn-boundary consent gate, circuit breaker, and PostgreSQL persistence (`conversations`, `conversation_messages`, `tool_execution_logs`). *(Implemented in Phase 3)*
    - Deployed on **Railway** (or **Render**).
 
 3. **`packages/shared`**

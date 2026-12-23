@@ -2,7 +2,7 @@
 
 **Natural-Language Conversational Food Ordering Platform + Remote MCP Server**
 
-> **Project Status:** Phase 2 (Remote Streamable HTTP MCP Server `/mcp` + 13 Typed Commerce Tools) **COMPLETE**. Ready for Phase 3 (Genie AI Agent) upon approval.
+> **Project Status:** Phase 3 (Groq-Powered Genie AI Agent + `/api/chat` SSE + `/api/conversations/*` over Streamable HTTP `/mcp`) **COMPLETE**. Ready for Phase 4 (Next.js Web Frontend) upon approval.
 
 ---
 
@@ -72,6 +72,8 @@ twiggy-genie/
    pnpm test
    pnpm smoke:phase1
    pnpm smoke:phase2
+   pnpm --filter @twiggy/server test:live-groq
+   pnpm --filter @twiggy/server chat:cli
    ```
 
 ---

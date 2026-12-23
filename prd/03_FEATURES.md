@@ -22,8 +22,8 @@ Status legend: `NOT STARTED` | `IN PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 | `FEAT-012` | Persistent Order Lifecycle Simulator | `REQ-M2-13,16` | Phase 1 | `FEAT-011` | Timestamp-driven progression + persisted events; survives restarts | `VERIFIED` |
 | `FEAT-013` | Remote Streamable HTTP MCP Server (`/mcp`) | `REQ-M3-01..06` | Phase 2 | `FEAT-003..012` | Official MCP SDK on `/mcp`, bearer auth, Zod input/output schemas | `VERIFIED` |
 | `FEAT-014` | 8 Mandatory + 5 Supporting MCP Tools | `REQ-M3-07..10` | Phase 2 | `FEAT-013` | All 8 exact names + 5 helpers verified via official MCP Client SDK | `VERIFIED` |
-| `FEAT-015` | Genie Agent Orchestrator (via MCP Client) | `REQ-M4-01..08` | Phase 3 | `FEAT-014` | Connects to `/mcp` via `@ai-sdk/mcp`; multi-turn, clarify, confirm, injection-safe | `NOT STARTED` |
-| `FEAT-016` | Streaming Chat & Tool Trace API | `REQ-M4-09` | Phase 3 | `FEAT-015` | Streams deltas, tool calls, tool results, and cart state events | `NOT STARTED` |
+| `FEAT-015` | Genie Agent Orchestrator (via MCP Client) | `REQ-M4-01..08` | Phase 3 | `FEAT-014` | Connects to `/mcp` via `@ai-sdk/mcp`; multi-turn, clarify, confirm, injection-safe | `VERIFIED` |
+| `FEAT-016` | Streaming Chat & Tool Trace API | `REQ-M4-09` | Phase 3 | `FEAT-015` | Streams deltas, tool calls, tool results, recommendations, preview, and cart state events | `VERIFIED` |
 | `FEAT-017` | Next.js Web App (Auth, Browse, Profile, Orders) | `REQ-M1`, `REQ-M2` | Phase 4 | `FEAT-003..012` | Responsive pages for auth, restaurants, menus, profile, history, tracking | `NOT STARTED` |
 | `FEAT-018` | Genie Workspace UI (Chat, Trace, Live Cart) | `REQ-M4-09` | Phase 4 | `FEAT-016`, `FEAT-017` | 3-pane layout with streaming chat, food cards, trace, preview & confirm buttons | `NOT STARTED` |
 | `FEAT-019` | Security & Deterministic Eval Suite (Layer A) | `REQ-M5`, `REQ-M6` | Phase 5 | `FEAT-014` | Automated tests for all guardrails, IDOR, replay, concurrency, injections | `NOT STARTED` |
@@ -37,7 +37,7 @@ Status legend: `NOT STARTED` | `IN PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 | Feature ID | Feature Name | Phase | Dependencies | Acceptance Criteria Summary | Status |
 |---|---|---|---|---|---|
 | `FEAT-101` | Real-Time SSE Order Tracking Updates | Phase 1 / 4 | `FEAT-012` | Browser `EventSource` updates order stepper live without manual refresh | `IMPLEMENTED` (backend SSE route `/api/orders/:orderId/stream`; UI pending Phase 4) |
-| `FEAT-102` | Persisted Conversation History Sidebar | Phase 3 / 4 | `FEAT-015` | Users can switch between past conversations and reload history | `NOT STARTED` |
+| `FEAT-102` | Persisted Conversation History Sidebar | Phase 3 / 4 | `FEAT-015` | Users can switch between past conversations and reload history | `IMPLEMENTED` (backend API ready; UI pending Phase 4) |
 | `FEAT-103` | Order History & One-Click Reorder Check | Phase 4 | `FEAT-011`, `FEAT-017` | Past orders display snapshots; reorder checks current open/safety rules | `NOT STARTED` |
 | `FEAT-104` | Visible Tool-Call Inspector Drawer | Phase 4 | `FEAT-016` | Expandable JSON inputs/outputs & latency per MCP tool call | `NOT STARTED` |
 

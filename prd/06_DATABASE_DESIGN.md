@@ -117,15 +117,15 @@
 - **Fields:** `id` (`UUID` PK), `orderId` (`VARCHAR(24)` FK → `orders.id` ON DELETE CASCADE), `status` (`OrderStatus`), `note` (`TEXT`), `occurredAt` (`TIMESTAMPTZ`).
 - **Unique Constraint:** `UNIQUE(orderId, status)` prevents duplicate transition rows under concurrent tracking calls!
 
-### 2.13 `conversations`
+### 2.13 `conversations` *(Implemented Phase 3 — `20261223170125_phase3_agent_conversations`)*
 - **Purpose:** Multi-turn Genie conversation container per user.
 - **Fields:** `id` (`UUID` PK), `userId` (`UUID` FK → `users.id` ON DELETE CASCADE), `title` (`VARCHAR(120)`), `activeBudgetPaise` (`INTEGER`, nullable), `lastConfirmationToken` (`VARCHAR(96)`, nullable), `createdAt`, `updatedAt`.
 
-### 2.14 `conversation_messages`
+### 2.14 `conversation_messages` *(Implemented Phase 3)*
 - **Purpose:** Ordered user/assistant messages, token usage, latency, and provider metadata.
 - **Fields:** `id` (`UUID` PK), `conversationId` (`UUID` FK → `conversations.id` ON DELETE CASCADE), `role` (`ENUM`: `user | assistant`), `content` (`TEXT`), `provider` (`VARCHAR(32)`, nullable), `model` (`VARCHAR(80)`, nullable), `promptTokens` (`INTEGER`, nullable), `completionTokens` (`INTEGER`, nullable), `estimatedCostUsd` (`DOUBLE PRECISION`, nullable), `latencyMs` (`INTEGER`, nullable), `createdAt`.
 
-### 2.15 `tool_execution_logs`
+### 2.15 `tool_execution_logs` *(Implemented Phase 3)*
 - **Purpose:** Auditable trace of every MCP tool invocation from Genie or `/mcp` (with sensitive fields redacted).
 - **Fields:** `id` (`UUID` PK), `userId` (`UUID` FK → `users.id` ON DELETE CASCADE), `conversationId` (`UUID`, nullable FK → `conversations.id` ON DELETE SET NULL), `messageId` (`UUID`, nullable FK → `conversation_messages.id` ON DELETE SET NULL), `toolName` (`VARCHAR(64)`), `argsJson` (`JSONB`), `resultSummaryJson` (`JSONB`), `status` (`ENUM`: `success | error | blocked`), `errorCode` (`VARCHAR(64)`, nullable), `durationMs` (`INTEGER`), `createdAt`.
 

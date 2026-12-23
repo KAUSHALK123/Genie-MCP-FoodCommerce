@@ -1,86 +1,61 @@
-# Next Session Handover — Starting Phase 3 (Genie AI Agent)
+# Next Session Handover — Starting Phase 4 (Next.js Web Frontend)
 
-**Current Status:** Phase 2 (Remote Streamable HTTP MCP Server `/mcp`) is **COMPLETE & VERIFIED**.  
-**Next Phase:** **Phase 3 — Genie AI Agent** (Requires explicit user approval before starting!)
+**Current Status:** Phase 3 (Groq-Powered Genie AI Agent + `/api/chat` + `/api/conversations/*`) is **COMPLETE & VERIFIED**.  
+**Next Phase:** **Phase 4 — Frontend and User Experience (`apps/web`)**  
+**MANDATORY PREREQUISITE (`AGENTS.md` & `prd/12`):** Ask the user for explicit approval of the visual identity (color palette, typography, branding, motion) **before finalizing or building the visual theme**, and obtain explicit approval before starting Phase 4!
 
 ---
 
-## Mandatory Boot Reading for Phase 3
+## Mandatory Boot Reading for Phase 4
 1. `AGENTS.md`
-2. `prd/02_FIXED_REQUIREMENTS.md` (`REQ-M4-01..09`)
-3. `prd/08_AGENT_DESIGN.md`
-4. `prd/09_SECURITY_GUARDRAILS.md`
-5. `research/AGENT_FRAMEWORK_RESEARCH.md` & `research/LLM_PROVIDER_RESEARCH.md`
-6. `tracking/PROGRESS.md`, `tracking/DECISIONS.md`, `tracking/KNOWN_ISSUES.md`
-7. `apps/server/src/mcp/transport.ts`, `apps/server/src/mcp/tools.ts`, `apps/server/src/mcp/schemas.ts`, `apps/server/src/mcp/errors.ts`
+2. `prd/02_FIXED_REQUIREMENTS.md` (`REQ-M4-09`, `REQ-M1`, `REQ-M2`)
+3. `prd/11_UI_UX_PLAN.md`
+4. `prd/15_API_CONTRACT.md`
+5. `tracking/PROGRESS.md`, `tracking/DECISIONS.md`, `tracking/KNOWN_ISSUES.md`
+6. `apps/server/src/modules/agent/{chat.routes.ts,types.ts,orchestrator.ts}`
 
 ---
 
-## Phase 3 MCP Integration Contract for Genie
+## Phase 4 Frontend ↔ Backend Integration Contract (Verified Implemented)
 
-Genie MUST connect over real HTTP to `/mcp` (`MCP_SERVER_URL`) using the user's verified Bearer token—never call `services/commerce.ts` directly as a tool shortcut!
+All browser requests use `credentials: "include"` (for `HttpOnly` `twiggy_session` cookie set by `/api/auth/signup` and `/api/auth/login`) **or** `Authorization: Bearer <token>` (e.g., for eval/demo token mode). Backend CORS allows `WEB_APP_URL` (`http://localhost:3000`).
 
-### 1. Connection & Initialization (`@modelcontextprotocol/sdk` or `@ai-sdk/mcp`)
-- **Endpoint:** `POST ${API_BASE_URL}/mcp` (e.g., `http://127.0.0.1:${PORT}/mcp` locally or `MCP_SERVER_URL`).
-- **Transport:** Stateless Streamable HTTP (`StreamableHTTPClientTransport` or `@ai-sdk/mcp` `{ type: "http", url, headers }`).
-- **Auth Header:** `Authorization: Bearer <userBearerToken>` (works identically with `/api/eval/token` and `/api/auth/login` tokens).
-- **Cleanup:** Always call `await mcpClient.close()` (and `await transport.close()` if explicit) in a `finally` block per turn.
+### 1. Authentication & Profile Endpoints
+- `POST /api/auth/signup` → `{ email, password, name, city, addressLine?, diet?, allergens?, defaultBudgetRupees? }`
+- `POST /api/auth/login` → `{ email, password }`
+- `POST /api/auth/logout` → revokes session & clears cookie
+- `GET /api/auth/me` → current user + profile + addresses (`401` when logged out)
+- `GET /api/profile` / `PATCH /api/profile` → returns `cartValidation` if profile diet/allergens invalidate active cart
+- `GET|POST /api/addresses`, `PATCH|DELETE /api/addresses/:id`
+- `POST /api/eval/token` → instant guest/evaluator session `{ diet, allergens, city, budget? }` → `{ token }`
 
-### 2. Reference Client Initialization, Tool Discovery & Response Parsing
-```ts
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+### 2. Catalog, Cart & Orders Endpoints
+- `GET /api/restaurants`, `GET /api/restaurants/:id/menu`, `GET /api/dishes/search`
+- `GET /api/cart`, `POST /api/cart/items`, `PATCH /api/cart/items/:itemId`, `DELETE /api/cart/items/:itemId`, `DELETE /api/cart`
+- `POST /api/orders/preview`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:orderId/status`, `POST /api/orders/:orderId/cancel`
+- `GET /api/orders/:orderId/stream` → **SSE (`text/event-stream`)** pushing live lifecycle status updates until terminal `DELIVERED` or `CANCELLED`.
 
-export function parseMcpToolResult(result: {
-  isError?: boolean;
-  structuredContent?: unknown;
-  content?: Array<{ type: string; text?: string }>;
-}) {
-  if (result.isError) {
-    const rawText = result.content?.[0]?.text ?? "{}";
-    try {
-      return { ok: false as const, error: JSON.parse(rawText) };
-    } catch {
-      return { ok: false as const, error: { ok: false, error: { code: "MCP_TOOL_ERROR", message: rawText } } };
-    }
-  }
-  if (result.structuredContent !== undefined) {
-    return { ok: true as const, data: result.structuredContent };
-  }
-  const fallbackText = result.content?.[0]?.text ?? "{}";
-  return { ok: true as const, data: JSON.parse(fallbackText) };
-}
+### 3. Genie Conversations & Streaming Chat (`/api/chat` & `/api/conversations`)
+- `GET /api/conversations` → `{ conversations: [{ id, title, activeBudgetRupees, lastConfirmationToken, messageCount, createdAt, updatedAt }] }`
+- `POST /api/conversations` → `{ title? }` → `201 { conversation }`
+- `GET /api/conversations/:id` (or `/:id/messages`) → `{ conversation, messages: [{ id, role, content, provider, model, promptTokens, completionTokens, estimatedCostUsd, latencyMs, createdAt, toolTraces }] }`
+- `DELETE /api/conversations/:id` → `{ deleted: true, id }`
+- `POST /api/conversations/:id/approve` (`{ confirmation_id?, high_value_confirmed? }`):
+  - Normal order (`≤ ₹2,000`): returns `201 { status: "placed", order, toolTraces }`.
+  - High-value order (`> ₹2,000`): first call returns `200 { status: "awaiting_high_value_confirmation", confirmation_id, requires_high_value_confirmation: true, total_rupees, message }`; render explicit second-stage confirmation modal and resend with `{ confirmation_id, high_value_confirmed: true }` to receive `201 { status: "placed", order }`.
+- `POST /api/conversations/:id/reject` (`{ confirmation_id?, reason? }`) → `200 { status: "rejected", confirmation_id }` (invalidates confirmation, preserves cart).
+- `POST /api/chat` (`{ conversationId?, message, confirmToken?, highValueConfirmed? }`):
+  - **Response:** `Content-Type: text/event-stream` emitting `event: <type>\ndata: <json>\n\n`:
+    - `conversation`: `{ type, conversationId, title }`
+    - `text_delta`: `{ type, delta }`
+    - `tool_call`: `{ type, toolCallId, toolName, args }`
+    - `tool_result`: `{ type, toolCallId, toolName, status: "success" | "error" | "blocked", errorCode, durationMs, result }`
+    - `recommendations`: `{ type, sourceTool: "search_restaurants" | "get_menu", restaurants?, restaurant?, dishes? }` → render clickable restaurant & dish cards!
+    - `cart_sync`: `{ type, cart }` → sync right-side Live Cart Panel immediately!
+    - `preview_ready`: `{ type, preview: { confirmation_id, expires_at, requires_high_value_confirmation, summary, safety_checks_passed } }` → render inline Order Preview Card with Approve / Reject controls!
+    - `order_placed`: `{ type, order: { order_id, status, restaurant_name, total_rupees, estimated_eta_minutes, items } }` → render Order Confirmation Card + link to `/orders/[id]`!
+    - `done`: `{ type, conversationId, messageId, provider, model, promptTokens, completionTokens, estimatedCostUsd, latencyMs, toolTraces }`
+    - `error`: `{ type, code, message }`
 
-export async function withMcpClient<T>(
-  mcpUrl: string,
-  bearerToken: string,
-  fn: (client: Client) => Promise<T>,
-): Promise<T> {
-  const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
-    requestInit: { headers: { Authorization: `Bearer ${bearerToken}` } },
-  });
-  const client = new Client({ name: "twiggy-genie-agent", version: "1.0.0" });
-  await client.connect(transport);
-  try {
-    return await fn(client);
-  } finally {
-    await client.close();
-    await transport.close();
-  }
-}
-```
-*(In Phase 3, verify `@ai-sdk/mcp@2.0.121` `createMCPClient` interoperability with this exact error-parsing pattern—because `KI-009` means tool errors return `{ isError: true, content: [{ type: "text", text: JSON }] }` without `structuredContent`, whereas successes return both `content` and schema-validated `structuredContent`.)*
-
-### 3. Available Tools (`13`)
-- **Mandatory (`8`):** `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`
-- **Supporting (`5`):** `update_cart_item`, `remove_from_cart`, `clear_cart`, `get_user_profile`, `get_order_history`
-
-### 4. Confirmation, High-Value Gate & Budget Propagation Rules for Genie
-1. **Never bypass human consent:** `preview_order` returns `confirmation_id` and `requires_high_value_confirmation`. Genie MUST present the preview to the user and **stop the turn**—never calling `place_order` in the same LLM loop as `preview_order`!
-2. **Server-enforced turn boundary:** On the next turn when the user explicitly confirms (or clicks UI Confirm), `apps/server` records `humanApprovedAt` (and `highValueApprovedAt` via a second confirmation when `totalPaise > 200000`) on `OrderConfirmation` before allowing `place_order`.
-3. **Budget propagation:** Extract per-request budget limits from natural language (e.g., *"under ₹300"*) and pass `max_budget_rupees` on `add_to_cart`, `update_cart_item`, and `preview_order` so PostgreSQL persists `activeBudgetPaise` (`Math.min` tightening).
-
-### 5. Remaining Limitations & Prerequisites for Phase 3
-- **Public deployment:** `/mcp` is verified locally; public HTTPS deployment and live remote testing occur in Phase 7.
-- **External desktop clients:** Claude Desktop / Cursor desktop integrations are documented in `README.md` (`mcp.json`) and remain unverified interactively until tested in those GUI apps.
-- **Required Keys for Phase 3:** Populate `GEMINI_API_KEY` (and optionally `GROQ_API_KEY`) in root `.env` before live LLM agent testing.
+### 4. Developer CLI Utility (Available Immediately)
+Run `pnpm dev:server` in one terminal and `pnpm --filter @twiggy/server chat:cli` in another to test `/api/chat`, `/approve`, and `/reject` interactively before `apps/web` is built.

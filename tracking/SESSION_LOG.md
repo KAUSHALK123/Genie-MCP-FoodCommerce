@@ -85,3 +85,27 @@
   - Upstream `@modelcontextprotocol/sdk@1.32.3` `Client.callTool` validates `structuredContent` on `isError: true` after `listTools()` → omitted `structuredContent` on errors while keeping JSON error envelope in `content[0].text` (`KI-009`).
   - Missing `delivery_address` property in `trackOrderOutputSchema` caught by strict client validator → added `delivery_address` schema.
 - **Next Session Recommendation:** Obtain explicit approval and `GEMINI_API_KEY`, then implement Phase 3 (Genie AI Agent).
+
+---
+
+## Session 004
+- **Session ID:** `S-004`
+- **Date:** 2026-12-23
+- **Phase:** Phase 3 — Genie AI Agent
+- **Session Objective:** Install Vercel AI SDK + Groq + MCP packages, add Postgres conversation/message/tool-log tables, implement Genie MCP client orchestrator (`@ai-sdk/mcp` over HTTP `/mcp`), turn-boundary consent gate (`humanApprovedAt` + `> ₹2,000` `highValueApprovedAt`), SSE chat + `/api/conversations/*`, verify deterministic & 15 live Groq E2E scenarios, update docs & Interview Prep, and commit locally.
+- **Files Created:**
+  - `apps/server/prisma/migrations/20261223170125_phase3_agent_conversations/migration.sql`
+  - `apps/server/src/modules/agent/{types,sanitizer,consent,providers,prompt,mcpClient,orchestrator,chat.routes}.ts`
+  - `apps/server/tests/agent.test.ts`, `apps/server/tests/live.groq.ts`, `apps/server/scripts/chat-cli.ts`
+- **Files Modified:**
+  - `packages/shared/src/{errors/codes.ts,schemas/index.ts}`
+  - `apps/server/{package.json,prisma/schema.prisma,src/app.ts,src/server.ts,src/config/env.ts,src/middleware/auth.ts,tests/helpers/testDb.ts}`
+  - `.env.example`, `README.md`, `ARCHITECTURE.md`, PRDs, Research docs, Tracking docs.
+- **Test Results:**
+  - `MockLanguageModelV4` + real HTTP `/mcp` suite (`agent.test.ts`): `7/7` passed.
+  - Full regression (`@twiggy/shared` `10/10` + `@twiggy/server` `28/28` + `smoke:phase1` + `smoke:phase2`): verified cleanly.
+  - Mandatory live Groq 15-scenario E2E (`pnpm --filter @twiggy/server test:live-groq`): `15/15` passed (`53,904` total tokens, `3,865 ms` avg latency).
+- **Problems Encountered & Resolved:**
+  - Initial live Groq run hit 25s timeouts due to AI SDK default `maxRetries: 2` sleeping inside `429` TPM backoff (~10.9k tokens/turn). Fixed via `compactResultForLlm`, `reasoningEffort: "low"`, `maxRetries: 0`, and `onStepFinish` mid-turn resume across `openai/gpt-oss-120b` → `openai/gpt-oss-20b` → `qwen/qwen3.8-27b`.
+  - Allergen test fixture queried `NOT: { allergens: { has: "peanuts" } }` vs DB `"peanut"`, and `placeOrder` returns `order_id` (`ORD-...`) rather than `id` — both aligned cleanly.
+- **Next Session Recommendation:** Obtain explicit user approval for visual design (colors, typography, branding, motion), then execute Phase 4 (Next.js Web Frontend).

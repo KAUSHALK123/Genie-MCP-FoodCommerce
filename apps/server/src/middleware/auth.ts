@@ -114,13 +114,14 @@ export async function authenticateBearerToken(token: string): Promise<Authentica
   };
 }
 
-export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const token = extractToken(req);
     if (!token) {
       throw new AppError(ERROR_CODES.UNAUTHENTICATED, "Authentication token is required.", 401);
     }
     req.auth = await authenticateBearerToken(token);
+    res.locals.mcpBearerToken = token;
     next();
   } catch (err) {
     logger.warn({

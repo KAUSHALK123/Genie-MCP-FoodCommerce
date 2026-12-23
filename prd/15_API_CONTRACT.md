@@ -82,10 +82,14 @@
 - `GET /api/orders/:orderId/stream` → **SSE (`text/event-stream`)** pushing live status updates until `DELIVERED` or `CANCELLED`.
 - `POST /api/orders/:orderId/cancel` (`{ reason? }`) → Cancels if `PLACED` or `ACCEPTED`.
 
-### Genie Chat (`/api/chat`)
-- `GET /api/conversations` → List user conversations.
-- `GET /api/conversations/:id/messages` → Messages + persisted `tool_execution_logs`.
-- `POST /api/chat` → `{ conversationId?, message, confirmToken?, highValueConfirmed? }` → Streams assistant text + tool traces + `cart_sync` + `preview_ready` via SSE.
+### Genie Chat & Conversations (`/api/chat`, `/api/conversations`) — Implemented Phase 3
+- `GET /api/conversations` → List authenticated user conversations (`id`, `title`, `activeBudgetRupees`, `lastConfirmationToken`, `messageCount`, timestamps).
+- `POST /api/conversations` → `{ title? }` → Create empty conversation (`201 Created`).
+- `GET /api/conversations/:id` & `GET /api/conversations/:id/messages` → Conversation metadata + ordered messages + persisted `toolTraces`.
+- `DELETE /api/conversations/:id` → Delete owned conversation (cascades messages/logs).
+- `POST /api/conversations/:id/approve` → `{ confirmation_id?, high_value_confirmed? }` → Server-enforced 1-stage (≤ ₹2,000) or 2-stage (`> ₹2,000`) human approval controller executing `place_order` through `/mcp`.
+- `POST /api/conversations/:id/reject` → `{ confirmation_id?, reason? }` → Invalidates pending confirmation without placing an order; keeps cart intact.
+- `POST /api/chat` → `{ conversationId?, message, confirmToken?, highValueConfirmed? }` → Streams SSE (`event: <type>\ndata: <json>\n\n`): `conversation`, `text_delta`, `tool_call`, `tool_result`, `recommendations`, `cart_sync`, `preview_ready`, `order_placed`, `done`, `error`.
 
 ---
 
