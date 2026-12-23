@@ -18,7 +18,8 @@
 - **Pagination & Payload Hygiene:**
   - `search_restaurants` defaults to `limit = 10` (max `20`) and omits raw `dishes` to avoid blowing LLM token budgets.
   - `get_menu` defaults to `limit = 15` (max `25`) and automatically filters or flags safety compatibility while keeping descriptions compact.
-- **Standard Error Envelope (`isError: true` + `structuredContent`):**
+- **Standard Error Envelope (`isError: true` + JSON in `content[0].text`):**
+  *(Implementation note verified in Phase 2: `@modelcontextprotocol/sdk@1.32.3` `Client.callTool` validates `structuredContent` against `outputSchema` even when `isError: true`, so error results omit `structuredContent` and return the structured JSON error object in `content[0].text`.)*
   ```json
   {
     "ok": false,

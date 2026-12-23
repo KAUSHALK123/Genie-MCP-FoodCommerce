@@ -57,3 +57,15 @@
 - **Severity:** High (Fixed in Phase 1)
 - **Root Cause:** Relative `../../../../.env` worked when running `src/config/env.ts` via `tsx` but failed from compiled `dist/src/config/env.js`.
 - **Resolution:** Replaced fixed relative path with `loadNearestEnv()` walking up parent directories for `.env`, and fixed `"start": "node dist/src/server.js"` in `apps/server/package.json`. Verified against compiled `dist/`.
+
+---
+
+### KI-009: Upstream `@modelcontextprotocol/sdk@1.32.3` `Client.callTool` Validates `structuredContent` on `isError: true`
+- **Severity:** Medium (Fixed via SDK-aligned error format)
+- **Affected Components:** `apps/server/src/mcp/errors.ts`.
+- **Observation:** After `listTools()` caches `outputSchema` validators, `Client.callTool()` runs `if (result.structuredContent)` without checking `!result.isError`, throwing `-32602` if `structuredContent` on an error does not match the tool's success `outputSchema`.
+- **Resolution:** Error tool responses set `isError: true` and return the structured JSON error object in `content[0].text` while omitting `structuredContent` (matching `McpServer.createToolError`). Verified with `listTools()` + error tool calls in `mcp.test.ts` and `smoke.phase2.ts`.
+
+### KI-010: `@modelcontextprotocol/inspector@2.20.0` `EBADENGINE` Warning on Node `v22.14.0`
+- **Severity:** Low (Cosmetic npm warning)
+- **Observation:** `npx @modelcontextprotocol/inspector@2.20.0` prints an `EBADENGINE` warning (`required: ^22.23.4`, current `v22.14.0`). CLI execution still succeeds cleanly.

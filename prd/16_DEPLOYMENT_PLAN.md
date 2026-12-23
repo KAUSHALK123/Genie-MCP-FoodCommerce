@@ -28,3 +28,12 @@
 ## 3. Environment Variables Reference
 
 See `.env.example` at the repository root. Never commit real `.env` files to Git.
+
+---
+
+## 4. Phase 2 Remote MCP Deployment Readiness
+
+- **Single Port Binding:** `apps/server` exposes `/health`, `/ready`, `/api/*`, and `/mcp` on configurable `process.env.PORT` (`app.set("trust proxy", 1)` enabled for reverse-proxy HTTPS / rate limiting).
+- **Stateless Horizontal & Restart Safety:** Because `/mcp` runs in stateless Streamable HTTP mode (`sessionIdGenerator: undefined`), Railway/Render container restarts or scale-to-zero wakes never break in-flight MCP client sessions.
+- **CORS / Origin Headers:** `MCP_ALLOWED_ORIGINS` env var (optional comma-separated list) extends the `/mcp` browser allowlist without modifying code.
+- **Status:** Local `/mcp` verified end-to-end; public cloud deployment and remote verification remain pending Phase 7.

@@ -59,3 +59,29 @@
   - Seed transaction `P2028` 120s timeout over Neon TLS → replaced 3,120 individual upserts with bulk `jsonb_to_recordset` (`~1.9s`).
   - Compiled `dist/src/config/env.js` `.env` lookup mismatch → fixed with `loadNearestEnv()` and `"start": "node dist/src/server.js"`.
 - **Next Session Recommendation:** Obtain explicit approval, then execute Phase 2 (Remote `/mcp` Server).
+
+---
+
+## Session 003
+- **Session ID:** `S-003`
+- **Date:** 2026-12-23
+- **Phase:** Phase 2 — Remote MCP Server
+- **Session Objective:** Verify Phase 1 state, install official `@modelcontextprotocol/sdk`, implement authenticated Streamable HTTP `/mcp` server exposing 8 mandatory + 5 supporting tools reusing `commerce.ts`, verify with real MCP client SDK tests, 18-step smoke test, and MCP Inspector CLI.
+- **Files Inspected:** `AGENTS.md`, `apps/server/src/services/commerce.ts`, `apps/server/src/middleware/auth.ts`, `apps/server/src/app.ts`, `@modelcontextprotocol/sdk` `.d.ts` and `.js` internals (`mcp.js`, `streamableHttp.js`, `webStandardStreamableHttp.js`, `client/index.js`, `client/streamableHttp.js`).
+- **Files Created:**
+  - `apps/server/src/mcp/auth.ts`, `errors.ts`, `schemas.ts`, `tools.ts`, `server.ts`, `transport.ts`
+  - `apps/server/tests/mcp.test.ts`, `apps/server/tests/smoke.phase2.ts`
+- **Files Modified:**
+  - `packages/shared/src/schemas/index.ts`, `apps/server/src/modules/carts/cart.service.ts` (multi-turn `max_budget_rupees` persistence)
+  - `apps/server/src/app.ts`, `apps/server/package.json`, `package.json`, `pnpm-lock.yaml`
+  - `README.md`, `ARCHITECTURE.md`, `research/MCP_RESEARCH.md`, `prd/03_FEATURES.md`, `prd/04_TECH_STACK.md`, `prd/07_MCP_CONTRACT.md`, `prd/09_SECURITY_GUARDRAILS.md`, `prd/12_DEVELOPMENT_PHASES.md`, `prd/14_ACCEPTANCE_CRITERIA.md`, `prd/16_DEPLOYMENT_PLAN.md`, `prd/17_REQUIREMENTS_TRACEABILITY.md`, `tracking/*`.
+- **Test Results:**
+  - `pnpm typecheck`, `pnpm build`, `pnpm format`: 0 errors.
+  - `pnpm test`: `10/10` `@twiggy/shared` + `20/20` `@twiggy/server` passed (`30/30` total).
+  - `pnpm smoke:phase2`: passed (`mcpSmokeOk: true`, `13` tools discovered).
+  - `@modelcontextprotocol/inspector@2.20.0 --cli`: verified `tools/list` (`13` tools) & `tools/call search_restaurants`.
+- **Problems Encountered & Resolved:**
+  - `StreamableHTTPServerTransport` expects `IncomingMessage & { auth?: AuthInfo }` rather than Express `AuthenticatedContext` → bridged cleanly in `transport.ts`.
+  - Upstream `@modelcontextprotocol/sdk@1.32.3` `Client.callTool` validates `structuredContent` on `isError: true` after `listTools()` → omitted `structuredContent` on errors while keeping JSON error envelope in `content[0].text` (`KI-009`).
+  - Missing `delivery_address` property in `trackOrderOutputSchema` caught by strict client validator → added `delivery_address` schema.
+- **Next Session Recommendation:** Obtain explicit approval and `GEMINI_API_KEY`, then implement Phase 3 (Genie AI Agent).

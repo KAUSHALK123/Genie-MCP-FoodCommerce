@@ -20,8 +20,8 @@ Status legend: `NOT STARTED` | `IN PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 | `FEAT-010` | Order Preview & Confirmation IDs | `REQ-M3-08..09` | Phase 1 | `FEAT-008`, `FEAT-009` | Cryptographic token bound to user, cart hash, total, TTL, `> ₹2,000` flag | `VERIFIED` |
 | `FEAT-011` | Atomic Order Placement & Cancellation | `REQ-M2-12,14` | Phase 1 | `FEAT-010` | Serializable/locked TX prevents replay & race conditions; cancel rules enforced | `VERIFIED` |
 | `FEAT-012` | Persistent Order Lifecycle Simulator | `REQ-M2-13,16` | Phase 1 | `FEAT-011` | Timestamp-driven progression + persisted events; survives restarts | `VERIFIED` |
-| `FEAT-013` | Remote Streamable HTTP MCP Server (`/mcp`) | `REQ-M3-01..06` | Phase 2 | `FEAT-003..012` | Official MCP SDK on `/mcp`, bearer auth, Zod input/output schemas | `NOT STARTED` |
-| `FEAT-014` | 8 Mandatory + 5 Supporting MCP Tools | `REQ-M3-07..10` | Phase 2 | `FEAT-013` | All 8 exact names + 5 helpers verified via MCP Inspector | `NOT STARTED` |
+| `FEAT-013` | Remote Streamable HTTP MCP Server (`/mcp`) | `REQ-M3-01..06` | Phase 2 | `FEAT-003..012` | Official MCP SDK on `/mcp`, bearer auth, Zod input/output schemas | `VERIFIED` |
+| `FEAT-014` | 8 Mandatory + 5 Supporting MCP Tools | `REQ-M3-07..10` | Phase 2 | `FEAT-013` | All 8 exact names + 5 helpers verified via official MCP Client SDK | `VERIFIED` |
 | `FEAT-015` | Genie Agent Orchestrator (via MCP Client) | `REQ-M4-01..08` | Phase 3 | `FEAT-014` | Connects to `/mcp` via `@ai-sdk/mcp`; multi-turn, clarify, confirm, injection-safe | `NOT STARTED` |
 | `FEAT-016` | Streaming Chat & Tool Trace API | `REQ-M4-09` | Phase 3 | `FEAT-015` | Streams deltas, tool calls, tool results, and cart state events | `NOT STARTED` |
 | `FEAT-017` | Next.js Web App (Auth, Browse, Profile, Orders) | `REQ-M1`, `REQ-M2` | Phase 4 | `FEAT-003..012` | Responsive pages for auth, restaurants, menus, profile, history, tracking | `NOT STARTED` |

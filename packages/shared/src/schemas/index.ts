@@ -93,10 +93,12 @@ export const addToCartSchema = z.object({
     .regex(/^D\d{4}$/, "dish_id must match format D0001..D3000"),
   quantity: z.number().int().min(1).max(MAX_CART_ITEM_QUANTITY).default(1),
   replace_cart_if_different_restaurant: z.boolean().default(false),
+  max_budget_rupees: z.number().positive().max(100000).optional(),
 });
 
 export const updateCartItemSchema = z.object({
   quantity: z.number().int().min(1).max(MAX_CART_ITEM_QUANTITY),
+  max_budget_rupees: z.number().positive().max(100000).optional(),
 });
 
 export const previewOrderSchema = z.object({

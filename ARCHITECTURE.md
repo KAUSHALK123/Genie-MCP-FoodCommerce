@@ -12,9 +12,9 @@ This file summarizes the high-level architecture of Twiggy Genie. Full specifica
    - Deployed on **Vercel**.
 
 2. **`apps/server` (Express 5 + TypeScript — Single Deployable Backend Process)**
-   - **Commerce REST API (`/api/*`):** Auth (Argon2id + JWT), Profile/Addresses, `POST /api/eval/token`, Restaurant/Menu search, ETA calculator, Cart management, Atomic checkout & confirmation tokens, Timestamp-driven Order Simulator + SSE stream.
-   - **Remote MCP Server (`/mcp`):** Official MCP TypeScript SDK over Streamable HTTP with per-user Bearer JWT auth, Zod input/output schemas, `structuredContent`, 8 mandatory tools + 5 supporting tools.
-   - **Genie Agent Orchestrator (`/api/chat`):** Vercel AI SDK (`ai`) + Gemini primary / Groq fallback + **`@ai-sdk/mcp` client** connecting over HTTP to `/mcp` with the user's Bearer token.
+   - **Commerce REST API (`/api/*`):** Auth (Argon2id + JWT), Profile/Addresses, `POST /api/eval/token`, Restaurant/Menu search, ETA calculator, Cart management, Atomic checkout & confirmation tokens, Timestamp-driven Order Simulator + SSE stream. *(Implemented in Phase 1)*
+   - **Remote MCP Server (`/mcp`):** Official `@modelcontextprotocol/sdk@1.32.3` over stateless Streamable HTTP (`apps/server/src/mcp/`) with per-user Bearer JWT auth, Origin DNS-rebinding guard, Zod input/output schemas, `structuredContent`, 8 mandatory tools + 5 supporting tools calling `services/commerce.ts`. *(Implemented in Phase 2)*
+   - **Genie Agent Orchestrator (`/api/chat`):** Vercel AI SDK (`ai`) + Gemini primary / Groq fallback + **`@ai-sdk/mcp` client** connecting over HTTP to `/mcp` with the user's Bearer token. *(Planned for Phase 3)*
    - Deployed on **Railway** (or **Render**).
 
 3. **`packages/shared`**

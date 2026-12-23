@@ -95,3 +95,10 @@ Let's clearly distinguish the four layers:
 | **Eval Endpoint Abuse** | DB/CPU exhaustion | Zod max-length validation + 120 req/min/IP rate limit + `expiresAt` TTL on eval users | Flood test returns 429 without breaking sequential 40-intent run |
 | **DoS / Excessive Tool Loop** | Runaway LLM cost | `maxSteps = 8`, 25s turn timeout, body size limit (`100kb`), pagination caps (`limit <= 25`) | Unit test loop cap |
 | **Secret / PII Leakage in Logs** | Credential exposure | Logger redacts `Authorization`, cookies, `password`, `JWT_SECRET`, API keys | Log inspection test |
+
+## 7. Phase 2 MCP Trust Boundaries & Verification Notes
+
+- **Origin / DNS-Rebinding Guard:** `validateMcpOrigin` inspects any `Origin` header on `/mcp` against an explicit allowlist (`WEB_APP_URL`, `localhost:3000`, `localhost:6274`, `MCP_ALLOWED_ORIGINS`), rejecting unauthorized browser origins with `403`.
+- **Stateless Per-Request Auth Isolation:** Every `POST /mcp` executes `requireMcpBearerAuth` → `authenticateBearerToken(token)` and creates a fresh request-scoped `McpServer` bound to `auth.userId`. Zero mutable global user context exists.
+- **Multi-Turn Budget Propagation:** `add_to_cart` and `update_cart_item` accept optional `max_budget_rupees` and persist stricter `activeBudgetPaise` onto the user's `Cart` (`Math.min` only — an LLM tool call can tighten or preserve a budget, never silently raise it).
+- **External MCP Client Consent Boundary:** Over `/mcp` directly, the server independently verifies `confirmation_id` authenticity, ownership, cart hash, expiry, single-use consumption, and `high_value_confirmed: true` above ₹2,000. Client-side human approval UI belongs to the external host; Genie (Phase 3) will additionally enforce server-side turn-boundary consent (`humanApprovedAt`).

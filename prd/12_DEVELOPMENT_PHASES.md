@@ -15,9 +15,9 @@
 - **Tasks:** pnpm monorepo setup (`apps/server`, `apps/web`, `packages/shared`), Prisma 7 schema & Neon migration, idempotent JSON dataset seeder (`R001..R120`, `D0001..D3000`), Argon2id + JWT auth, profile/addresses CRUD, `POST /api/eval/token`, restaurant & menu search/filter APIs, Haversine + prep ETA engine, cart CRUD & versioning, deterministic guardrails, `OrderConfirmation` & atomic `place_order`, timestamp-driven persistent order simulator + SSE tracking, Vitest + Supertest integration suite.
 - **Exit Gate:** Complete ordering workflow works via authenticated backend REST APIs without any LLM, and all Layer A backend integration tests pass.
 
-### Phase 2 — Remote MCP Server (Target: Wednesday)
-- **Tasks:** Official MCP TypeScript SDK integration, Streamable HTTP transport mounted on `/mcp`, per-request Bearer auth middleware, 8 mandatory tools + 5 supporting tools with Zod input/output schemas & `structuredContent`, predictable error codes, MCP Inspector CLI + UI verification, external MCP client check.
-- **Exit Gate:** All 13 tools work over live HTTP `/mcp` against real PostgreSQL commerce services and pass MCP protocol + Inspector verification.
+### Phase 2 — Remote MCP Server (Target: Wednesday) — `COMPLETE` (Verified `30/30` tests + 18-step MCP smoke test)
+- **Tasks:** Official `@modelcontextprotocol/sdk@1.32.3` integration, stateless Streamable HTTP transport mounted on `/mcp`, per-request Bearer JWT auth + Origin DNS-rebinding guard, 8 mandatory tools + 5 supporting tools with Zod input/output schemas & `structuredContent`, predictable error codes, multi-turn budget persistence across cart tools, real MCP Client SDK integration & smoke tests.
+- **Exit Gate:** Passed (`10/10` unit + `20/20` server/MCP tests + `smoke:phase2` verified).
 
 ### Phase 3 — Genie AI Agent (Target: Thursday)
 - **Tasks:** `@ai-sdk/google` + `@ai-sdk/groq` fallback, `@ai-sdk/mcp` client connecting to `/mcp`, system prompt & untrusted-data isolation, bounded tool loop (`maxSteps=8`), conversation & tool-trace persistence, streaming endpoint (`/api/chat`), multi-turn cart edits (`"make it two"`, swaps), 1-question clarification, confirmation state boundary + `> ₹2,000` second gate, error recovery.

@@ -18,10 +18,10 @@ A phase or feature is accepted **only** when every measurable check below is obs
 - [x] Timestamp-driven order simulator transitions `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` accurately across simulated clock advances / restarts.
 
 ## Phase 2 — Remote MCP Server
-- [ ] `POST /mcp` without Bearer token returns `401 UNAUTHENTICATED`.
-- [ ] `tools/list` returns the exact 8 mandatory tool names + 5 supporting tools with valid JSON schemas.
-- [ ] All tools return structured JSON matching `outputSchema` in `structuredContent`.
-- [ ] MCP Inspector successfully connects to `/mcp` and executes full order flow (`search_restaurants → get_menu → add_to_cart → preview_order → place_order → track_order`).
+- [x] `POST /mcp` without Bearer token returns `401 UNAUTHENTICATED`.
+- [x] `tools/list` returns the exact 8 mandatory tool names + 5 supporting tools with valid JSON schemas.
+- [x] All tools return structured JSON matching `outputSchema` in `structuredContent` (and JSON error envelopes on `isError: true`).
+- [x] Official MCP Client SDK (`StreamableHTTPClientTransport`) + MCP Inspector CLI verify initialization, discovery, tool execution, guardrails, and full ordering lifecycle (`search_restaurants → get_menu → add_to_cart → update_cart_item → preview_order → place_order → track_order → cancel_order`). *(Public cloud endpoint verification pending Phase 7 deployment.)*
 
 ## Phase 3 — Genie AI Agent
 - [ ] Server logs confirm Genie executes tools exclusively via HTTP calls to `/mcp` using `@ai-sdk/mcp`.

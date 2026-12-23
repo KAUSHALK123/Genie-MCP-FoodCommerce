@@ -14,6 +14,7 @@ import { addressesRouter, profileRouter } from "./modules/users/profile.routes.j
 import { dishesRouter, restaurantsRouter } from "./modules/restaurants/catalog.routes.js";
 import { cartRouter } from "./modules/carts/cart.routes.js";
 import { ordersRouter } from "./modules/orders/order.routes.js";
+import { mcpRouter } from "./mcp/transport.js";
 
 export function createApp(): Express {
   const env = getEnv();
@@ -55,6 +56,9 @@ export function createApp(): Express {
       });
     }
   });
+
+  // Remote Streamable HTTP MCP Server endpoint
+  app.use("/mcp", apiRateLimiter, mcpRouter);
 
   // Public evaluator contract endpoint
   app.use("/api/eval", evalRouter);

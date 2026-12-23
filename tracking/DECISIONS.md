@@ -77,3 +77,11 @@
 - **Selected Approach:** Use parameterized PostgreSQL `jsonb_to_recordset(...)` with `ON CONFLICT (id) DO UPDATE` inside `prisma.$transaction`.
 - **Reasoning:** Preserves strict Zod validation and full idempotency while reducing total seed time from `>120s` to `~1.9s`.
 - **Approval Status:** Implemented & Verified in Phase 1.
+
+---
+
+### ADR-010: Stateless Streamable HTTP Transport (`sessionIdGenerator: undefined`) with Per-Request `McpServer`
+- **Context:** `@modelcontextprotocol/sdk@1.32.3` supports both stateful in-memory sessions and stateless per-request Streamable HTTP. Free-tier PaaS containers may sleep/restart, and automated evaluators may issue single-shot requests without session persistence.
+- **Selected Approach:** Stateless `StreamableHTTPServerTransport({ sessionIdGenerator: undefined })` creating a fresh request-scoped `McpServer` bound to verified `auth.userId` per `POST /mcp`, returning `405 Method Not Allowed` on `GET /mcp` and `DELETE /mcp` per MCP spec.
+- **Reasoning:** Eliminates in-memory session leaks, prevents session hijacking, guarantees horizontal/restart resilience, and keeps 100% of commerce state persisted in PostgreSQL.
+- **Approval Status:** Implemented & Verified in Phase 2 (`ADR-002` & `ADR-003` finalized).

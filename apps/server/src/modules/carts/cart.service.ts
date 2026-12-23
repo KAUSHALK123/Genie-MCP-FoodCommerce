@@ -255,9 +255,12 @@ export async function addToCart(userId: string, rawInput: unknown) {
         .reduce((sum, i) => sum + i.dish.pricePaise * i.quantity, 0) +
       dish.pricePaise * nextQty;
 
+    const explicitBudgetPaise =
+      input.max_budget_rupees !== undefined ? Math.round(input.max_budget_rupees * 100) : null;
     const effectiveBudgetPaise = resolveEffectiveBudgetPaise(
       user.profile.defaultBudgetPaise,
       cart.activeBudgetPaise,
+      explicitBudgetPaise,
     );
     const budgetCheck = checkBudgetCompatibility(projectedSubtotalPaise, effectiveBudgetPaise);
     if (!budgetCheck.allowed) {
@@ -280,11 +283,18 @@ export async function addToCart(userId: string, rawInput: unknown) {
       });
     }
 
+    const nextActiveBudgetPaise =
+      explicitBudgetPaise !== null &&
+      (cart.activeBudgetPaise === null || explicitBudgetPaise < cart.activeBudgetPaise)
+        ? explicitBudgetPaise
+        : cart.activeBudgetPaise;
+
     await tx.cart.update({
       where: { id: cart.id },
       data: {
         restaurantId: dish.restaurantId,
         status: "ACTIVE",
+        activeBudgetPaise: nextActiveBudgetPaise,
         version: { increment: 1 },
       },
     });
@@ -361,9 +371,12 @@ export async function updateCartItem(userId: string, itemOrDishId: string, rawIn
         .reduce((sum, i) => sum + i.dish.pricePaise * i.quantity, 0) +
       targetItem.dish.pricePaise * input.quantity;
 
+    const explicitBudgetPaise =
+      input.max_budget_rupees !== undefined ? Math.round(input.max_budget_rupees * 100) : null;
     const effectiveBudgetPaise = resolveEffectiveBudgetPaise(
       user.profile.defaultBudgetPaise,
       cart.activeBudgetPaise,
+      explicitBudgetPaise,
     );
     const budgetCheck = checkBudgetCompatibility(projectedSubtotalPaise, effectiveBudgetPaise);
     if (!budgetCheck.allowed) {
@@ -375,9 +388,18 @@ export async function updateCartItem(userId: string, itemOrDishId: string, rawIn
       data: { quantity: input.quantity },
     });
 
+    const nextActiveBudgetPaise =
+      explicitBudgetPaise !== null &&
+      (cart.activeBudgetPaise === null || explicitBudgetPaise < cart.activeBudgetPaise)
+        ? explicitBudgetPaise
+        : cart.activeBudgetPaise;
+
     await tx.cart.update({
       where: { id: cart.id },
-      data: { version: { increment: 1 } },
+      data: {
+        activeBudgetPaise: nextActiveBudgetPaise,
+        version: { increment: 1 },
+      },
     });
 
     await invalidateActiveConfirmations(tx, userId);
@@ -425,12 +447,14 @@ export async function clearCart(userId: string) {
 
   await prisma.$transaction(async (tx) => {
     const cart = await tx.cart.findUnique({ where: { userId } });
+    const profile = await tx.userProfile.findUnique({ where: { userId } });
     if (cart) {
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
       await tx.cart.update({
         where: { id: cart.id },
         data: {
           restaurantId: null,
+          activeBudgetPaise: profile?.defaultBudgetPaise ?? null,
           version: { increment: 1 },
         },
       });

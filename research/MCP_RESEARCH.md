@@ -1,64 +1,41 @@
 # MCP SDK & Protocol Research — Twiggy Genie
 
-**Research Date:** 2026-12-22  
-**Sources Checked:** npm registry (`npm view`), official Model Context Protocol documentation (`modelcontextprotocol.io`), `@ai-sdk/mcp` docs (`ai-sdk.dev`), GitHub MCP TypeScript SDK.
+**Research & Verification Date:** 2026-12-23 (Phase 2)  
+**Verified Installed Versions:** `@modelcontextprotocol/sdk@1.32.3`, `zod@4.3.6`, `@modelcontextprotocol/inspector@2.20.0`
 
 ---
 
-## 1. Package Ecosystem & Verified Versions
+## 1. SDK Selection & Verified API Surface (`ADR-002` Resolved)
 
-| Package | Verified Latest Version (npm) | Role / Status | Notes |
-|---|---:|---|---|
-| `@modelcontextprotocol/sdk` | `1.32.3` | v1 maintenance line (monolithic client + server) | Implements `2025-11-25` MCP spec; exposes `McpServer` & `StreamableHTTPServerTransport` directly for Express |
-| `@modelcontextprotocol/server` | `2.6.0` | v2 modular server line | Implements `2026-07-28`+ MCP spec; uses `createMcpHandler` + `@modelcontextprotocol/node` |
-| `@modelcontextprotocol/inspector` | `2.20.0` | Official CLI + Web UI testing tool | Supports Streamable HTTP (`http://.../mcp`) and bearer header config |
-| `@ai-sdk/mcp` | `2.0.121` | Vercel AI SDK MCP client | Connects via `createMCPClient({ transport: { type: 'http', url, headers } })` or `StreamableHTTPClientTransport` |
-| `zod` | `4.6.7` | Schema validation & typed tool schemas | Both MCP SDK lines support Zod schemas; verify v1 vs v2 Zod v4 peer compatibility on install |
-
-### SDK Line Selection: `@modelcontextprotocol/sdk` (v1.32.3) vs `@modelcontextprotocol/server` (v2.6.0)
-- **Research Finding:** `@modelcontextprotocol/server` (`2.6.0`) is the newer modular v2 line, while `@modelcontextprotocol/sdk` (`1.32.3`) is the widely deployed v1 line with explicit `StreamableHTTPServerTransport` Express examples and broad compatibility with `@ai-sdk/mcp` (`StreamableHTTPClientTransport`) and third-party external MCP clients/evaluators.
-- **Recommendation (recorded in `DECISIONS.md` as ADR-002):** During Phase 2 setup, verify `@ai-sdk/mcp@2.0.121` + `@modelcontextprotocol/inspector@2.20.0` compatibility with `@modelcontextprotocol/server@2.6.0` vs `@modelcontextprotocol/sdk@1.32.3` (specifically checking if `@ai-sdk/mcp` depends on `@modelcontextprotocol/sdk` v1 internally or supports v2). Prefer `@modelcontextprotocol/sdk` (`1.32.3`) if external evaluator/client compatibility or `@ai-sdk/mcp` peer dependencies favor v1, or `@modelcontextprotocol/server` (`2.6.0`) if clean interoperability is confirmed in Phase 2 smoke tests.
-
----
-
-## 2. Streamable HTTP Transport (`/mcp`) Architecture
-
-Streamable HTTP replaces the older dual-endpoint SSE transport (`/sse` + `/messages`) with a **single unified endpoint** (`/mcp`):
-- **`POST /mcp`**: Client sends JSON-RPC requests (`initialize`, `tools/list`, `tools/call`, notifications). Server responds with `application/json` (for standard tool calls) or `text/event-stream` (for streaming responses/notifications), attaching `Mcp-Session-Id` header when stateful.
-- **`GET /mcp`**: Optional server-initiated SSE stream for an established `Mcp-Session-Id`.
-- **`DELETE /mcp`**: Graceful session termination.
-
-### Stateful vs Stateless Streamable HTTP on `/mcp`
-- **Important Deployment Insight:** On free-tier PaaS (Render/Railway) or serverless/restarting processes, in-memory `Map<sessionId, transport>` fails if the server restarts mid-session or if an external evaluator sends isolated stateless `POST /mcp` calls without reusing `Mcp-Session-Id`.
-- **Selected Design:** Support **stateless per-request (or short-lived session) Streamable HTTP** where authentication happens on *every* HTTP request via `Authorization: Bearer <token>`, and the authenticated `userId` is bound to the request context (`AsyncLocalStorage` or per-request `McpServer` factory), while all persistent state (carts, confirmations, orders) lives in PostgreSQL—never in transport memory!
-- **Note on External Client Compatibility:** Some external MCP clients initialize once and reuse `Mcp-Session-Id`, while others send stateless requests. Supporting optional `Mcp-Session-Id` reuse *plus* graceful fallback / stateless `POST /mcp` handling ensures maximum compatibility with MCP Inspector, Claude Desktop/Cursor remote MCP bridges, `@ai-sdk/mcp`, and automated judge harnesses.
+- **Selected Package:** `@modelcontextprotocol/sdk@1.32.3` (official MCP TypeScript SDK).
+- **Verified Peer Compatibility:** `zod@^3.25 || ^4.0` — works cleanly with our monorepo `zod@4.3.6` with zero peer conflicts.
+- **Verified Server APIs (Inspected from `dist/esm/server/*.d.ts`):**
+  - `McpServer` from `@modelcontextprotocol/sdk/server/mcp.js`
+  - `server.registerTool(name, { title, description, inputSchema, outputSchema, annotations }, handler)`
+  - `StreamableHTTPServerTransport` from `@modelcontextprotocol/sdk/server/streamableHttp.js`
+  - Method: `await transport.handleRequest(req, res, req.body)` (NOT older `handlePostMessage` / `handlePostRequest` blog snippets).
+- **Verified Client APIs (Inspected from `dist/esm/client/*.d.ts`):**
+  - `Client` from `@modelcontextprotocol/sdk/client/index.js`
+  - `StreamableHTTPClientTransport` from `@modelcontextprotocol/sdk/client/streamableHttp.js`
 
 ---
 
-## 3. Typed Input & Output Schemas (`structuredContent`)
+## 2. Important Upstream SDK Behavior Discovered in Phase 2
 
-- MCP supports `inputSchema` (Zod object) AND `outputSchema` (Zod object) on tool registration (`server.registerTool(...)` / `server.tool(...)`).
-- Returning `{ content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload }` satisfies both:
-  1. Legacy/text-only MCP clients (read `content[0].text`).
-  2. Schema-aware MCP clients and automated evaluators (validate `structuredContent` against `outputSchema`).
-- Tool errors can set `isError: true` with a deterministic JSON payload `{ error: { code, message, details } }` in both `content` and `structuredContent` (or JSON-RPC error for transport/auth failures).
-
----
-
-## 4. Per-User Bearer Token Authentication
-
-- Every request to `/mcp` (`POST`, `GET`, `DELETE`) passes through Express authentication middleware *before* reaching the MCP transport.
-- Missing/invalid/expired `Authorization: Bearer <token>` returns HTTP `401 Unauthorized` with JSON error (`UNAUTHENTICATED`) and `WWW-Authenticate: Bearer` header.
-- Valid token resolves `{ userId, tokenType, jti }` from verified JWT + active user lookup in PostgreSQL, guaranteeing that **even if a caller or LLM passes no `user_id` (or tries to spoof one), the tool always executes strictly scoped to the authenticated token's `userId`**.
+1. **Stateless Mode Requires Per-Request `McpServer` + Transport:**
+   - `WebStandardStreamableHTTPServerTransport` explicitly throws if a stateless (`sessionIdGenerator: undefined`) transport handles more than one request.
+   - Therefore, each authenticated `POST /mcp` request creates a fresh request-scoped `McpServer` bound to `auth.userId` + a fresh `StreamableHTTPServerTransport({ sessionIdGenerator: undefined })`, closing both on `res.on("close")`.
+2. **Stateless `GET /mcp` and `DELETE /mcp` → `405 Method Not Allowed`:**
+   - `StreamableHTTPClientTransport._startOrAuthSse()` explicitly checks `if (response.status === 405) return;` when opening an optional `GET /mcp` stream. Returning `405` matches the MCP Streamable HTTP specification cleanly.
+3. **`Client.callTool` `outputSchema` Validation Quirk on `isError: true`:**
+   - In `@modelcontextprotocol/sdk@1.32.3` (`client/index.js`), after `listTools()` caches `outputSchema` validators, `callTool()` validates `if (result.structuredContent)` *without* checking `&& !result.isError`.
+   - Meanwhile, the server's `McpServer.validateToolOutput()` skips validation when `result.isError === true`, and `McpServer.createToolError()` omits `structuredContent`.
+   - **Adopted Pattern:** Successful tool responses return both `content[0].text` and schema-validated `structuredContent`; error responses set `isError: true` and return the structured JSON error object in `content[0].text` without `structuredContent`.
 
 ---
 
-## 5. Testing & Verification Plan with MCP Inspector
+## 3. Authentication & Origin Protection
 
-Verified CLI & UI commands for Phase 2:
-- Web UI: `npx @modelcontextprotocol/inspector` → connect Streamable HTTP to `http://localhost:4000/mcp` with `Authorization: Bearer <token>`.
-- CLI automated check:
-  ```bash
-  npx @modelcontextprotocol/inspector --cli --catalog mcp.json --server twiggy-genie --method tools/list
-  ```
-- Unverified until Phase 2 runtime check: exact header flag syntax in `@modelcontextprotocol/inspector@2.20.0` CLI vs `mcp.json` catalog file. Mark for verification in Phase 2.
+- **Bearer Auth:** `requireMcpBearerAuth` reuses `authenticateBearerToken(token)` from `apps/server/src/middleware/auth.ts`, validating HS256 JWT signature, expiry, and `auth_sessions` DB revocation status (`401 UNAUTHENTICATED` + `WWW-Authenticate: Bearer` on failure).
+- **External Client Auth Note:** External clients connect with `Authorization: Bearer <token>` issued by `POST /api/eval/token` or `POST /api/auth/login`. Full OAuth 2.1 Dynamic Client Registration is intentionally out of scope for this bearer-token contract.
+- **Origin Guard (DNS Rebinding Protection):** Non-browser programmatic clients (no `Origin` header) are permitted; browser requests carrying an `Origin` header are checked against an allowlist (`WEB_APP_URL`, `localhost:3000`, `localhost:6274` for MCP Inspector UI, `MCP_ALLOWED_ORIGINS`), rejecting disallowed origins with `403`.

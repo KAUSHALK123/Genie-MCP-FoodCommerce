@@ -349,3 +349,149 @@ sequenceDiagram
 2. Paste that JWT (without the `Bearer ` prefix) into https://jwt.io to inspect `sub`, `jti`, and `exp`—notice you can read the claims, yet you cannot forge `sub` without `JWT_SECRET`.
 3. Try adding `D0010` (`Lemon Rice` with `peanut`) via `POST /api/cart/items` using that token and watch the backend return `422 ALLERGEN_CONFLICT`.
 4. Read `apps/server/tests/cart_guardrails_orders.test.ts` to see how our 5-way concurrent `Promise.all` race test verifies atomic transactions.
+
+---
+
+## Phase 2 — Remote MCP Server (`/mcp`) (2026-12-23)
+
+### 1. What We Implemented & Why
+We exposed Twiggy's commerce backend as a standards-compliant **Remote Model Context Protocol (MCP) Server** at `/mcp` using `@modelcontextprotocol/sdk@1.32.3` and **stateless Streamable HTTP** (`StreamableHTTPServerTransport`). Every single one of the **8 mandatory tools** and **5 supporting tools** validates typed Zod input & output schemas and delegates directly to `apps/server/src/services/commerce.ts`—zero duplicated business logic, zero direct LLM database access.
+
+---
+
+### 2. Core MCP Concepts Explained (1–33)
+
+- **What MCP is & why it exists:** Before MCP, every AI app had to write custom wrappers for every service ("N × M problem"). MCP standardizes tool discovery (`tools/list`), typed schemas, and tool invocation (`tools/call`) over JSON-RPC 2.0—like USB-C for AI tools.
+- **MCP Host vs Client vs Server:**
+  - **Host:** The application running the AI (e.g., Genie in Phase 3, Claude Desktop, or MCP Inspector).
+  - **Client:** The protocol connector inside the host (`StreamableHTTPClientTransport` + `Client`).
+  - **Server (`/mcp` in `apps/server`):** Our service exposing tools backed by PostgreSQL.
+- **MCP vs REST API vs Traditional Function Calling:** REST is built for UI screens (fixed URLs + HTTP verbs); traditional LLM function calling is tied to one vendor's JSON format; MCP is an open, self-describing protocol that any compliant AI host can discover at runtime.
+- **Tools vs Resources vs Prompts:** MCP supports **Tools** (actions/queries invoked by the AI, like `add_to_cart`), **Resources** (read-only URIs), and **Prompts** (reusable prompt templates). Twiggy uses **Tools** because ordering requires validated actions, side effects, and structured errors.
+- **JSON-RPC 2.0, Initialization & Capability Negotiation:** Clients connect via `POST /mcp` and send `initialize` (negotiating protocol version and `{ capabilities: { tools: {} } }`), then `tools/list` (discovering all 13 tools + JSON schemas), then `tools/call`.
+- **Streamable HTTP vs stdio vs Legacy SSE:** `stdio` only works for local processes on the same laptop. Legacy MCP used two endpoints (`/sse` + `/messages`). **Streamable HTTP** uses one `/mcp` endpoint (`POST` for JSON-RPC, returning JSON or SSE when streaming) and works cleanly behind HTTPS cloud proxies.
+- **Stateless vs Stateful MCP Servers:** Because we run stateless (`sessionIdGenerator: undefined`), every `POST /mcp` independently verifies `Authorization: Bearer <token>`, creates a fresh request-scoped `McpServer` bound to `auth.userId`, and closes cleanly—surviving container restarts with zero session hijacking risk (`GET`/`DELETE` return `405` per spec).
+- **Tool Annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`):** Advisory metadata telling hosts whether a tool only reads (`search_restaurants`, `view_cart`) or mutates/destroys (`place_order`, `cancel_order`). Security never relies on annotations—server code enforces every check.
+- **Typed Schemas & `structuredContent`:** `inputSchema` rejects invalid inputs (`quantity: -5`, `dish_id: "BAD"`) automatically; `outputSchema` validates `structuredContent` so AI agents and automated graders get reliable JSON fields instead of parsing prose.
+- **Trust Boundaries (Confirmation & Prompt Injection):** `place_order` requires an unexpired, single-use `confirmation_id` from `preview_order` (and `high_value_confirmed: true` above ₹2,000). Over `/mcp` directly, the server cannot see an external client's UI click—external hosts handle human tool approval—whereas in Phase 3, Genie will enforce a server-side turn boundary (`humanApprovedAt`). Restaurant `description_untrusted` strings never bypass auth, allergens, diets, budgets, or confirmations.
+
+---
+
+### 3. Actual Phase 2 Files Created
+
+| File | Purpose | Key Exports / Functions |
+|---|---|---|
+| `apps/server/src/mcp/auth.ts` | Origin DNS-rebinding check + Bearer JWT auth | `validateMcpOrigin`, `requireMcpBearerAuth` (reuses `authenticateBearerToken`) |
+| `apps/server/src/mcp/errors.ts` | Safe MCP error & success envelopes | `toMcpErrorResult` (redacted structured JSON on `isError: true`), `toMcpSuccessResult` |
+| `apps/server/src/mcp/schemas.ts` | Zod input & output schemas for all 13 tools | `searchRestaurantsInputSchema` .. `getOrderHistoryOutputSchema` |
+| `apps/server/src/mcp/tools.ts` | Tool registration + execution logging + commerce delegation | `registerAllCommerceTools(server, auth, requestId)` |
+| `apps/server/src/mcp/server.ts` | Per-request `McpServer` factory | `createTwiggyMcpServer(auth, requestId)` |
+| `apps/server/src/mcp/transport.ts` | Express `/mcp` Streamable HTTP router | `mcpRouter` (`POST /` stateless, `GET`/`DELETE` `405`) |
+| `apps/server/tests/mcp.test.ts` | Official MCP Client SDK integration & security tests | Tests all 13 tools, auth, Origin, concurrency, budget propagation |
+| `apps/server/tests/smoke.phase2.ts` | Full 18-step official MCP Client SDK smoke script | End-to-end eval token → order → track → cancel verification |
+
+---
+
+### 4. Request Execution Flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Host as External MCP Client / Inspector / Genie
+  participant Orig as validateMcpOrigin + requireMcpBearerAuth
+  participant Trans as StreamableHTTPServerTransport (/mcp)
+  participant Tool as Registered MCP Tool (Zod In/Out)
+  participant Svc as services/commerce.ts + Guardrails
+  participant DB as Neon PostgreSQL
+
+  Host->>Orig: POST /mcp (Authorization: Bearer <jwt>, JSON-RPC tools/call)
+  Orig->>DB: authenticateBearerToken(jwt) -> verify signature & auth_sessions
+  Orig->>Trans: Pass verified auth.userId (request-scoped)
+  Trans->>Tool: Validate args against inputSchema
+  Tool->>Svc: Call commerce service (e.g. addToCart(auth.userId, args))
+  Svc->>DB: Enforce diet, allergens, budget, open status in TX
+  DB-->>Svc: Result or AppError
+  Svc-->>Tool: Return payload (or mapped to isError: true JSON)
+  Tool-->>Trans: Validate structuredContent against outputSchema
+  Trans-->>Host: Streamable HTTP JSON-RPC Response
+```
+
+---
+
+### 5. Bugs Encountered & Fixed in Phase 2
+1. **`StreamableHTTPServerTransport` `req.auth` Type Collision:** Express `Request.auth` (`AuthenticatedContext`) differed from the SDK's `AuthInfo`; fixed by constructing a typed `AuthInfo` bridge inside `transport.ts` while passing `AuthenticatedContext` directly to `createTwiggyMcpServer(mcpAuth)`.
+2. **Upstream `@modelcontextprotocol/sdk@1.32.3` `Client.callTool` Error Validation Bug (`KI-009`):** `Client.callTool()` validates `structuredContent` against `outputSchema` even when `isError: true`. Omitting `structuredContent` on errors (returning JSON in `content[0].text`) fixed all client-side error handling cleanly.
+3. **Missing `delivery_address` in `trackOrderOutputSchema`:** Strict MCP client output schema validation caught an undeclared field returned by `trackOrder`; added `delivery_address` to `trackOrderOutputSchema`.
+
+---
+
+### 6. Phase 2 Interview Questions & Answers (30 Questions)
+
+1. **Q: Why mount `/mcp` inside the same Express server as `/api/*`?**  
+   *A:* Single deployment simplicity (`ADR-001`) while still communicating over real Streamable HTTP and calling the shared `services/commerce.ts` layer.
+2. **Q: How does Genie in Phase 3 differ from Phase 1 REST?**  
+   *A:* Genie will connect as a real MCP client to `/mcp`, not import `commerce.ts` directly.
+3. **Q: Why choose stateless Streamable HTTP (`sessionIdGenerator: undefined`)?**  
+   *A:* Cloud containers sleep/restart; stateless requests with PostgreSQL-persisted state never lose sessions or risk in-memory session hijacking.
+4. **Q: Why do `GET /mcp` and `DELETE /mcp` return `405`?**  
+   *A:* Per the MCP Streamable HTTP spec, stateless servers without standalone GET SSE streams return `405 Method Not Allowed`, which `StreamableHTTPClientTransport` handles gracefully.
+5. **Q: Why validate `Origin` headers on `/mcp` if Bearer tokens are required?**  
+   *A:* Defense-in-depth against DNS rebinding and unauthorized browser cross-origin calls (`localhost:6274` Inspector UI & `WEB_APP_URL` allowed; unknown origins get `403`).
+6. **Q: How do you guarantee Concurrent User A and User B never share auth state?**  
+   *A:* Every `POST /mcp` creates a brand-new `McpServer` instance closed on `res.on("close")`, passing `auth.userId` lexically—zero global mutable state.
+7. **Q: Can an LLM pass `user_id` to access another user's cart?**  
+   *A:* No tool schema even accepts `user_id`; `auth.userId` comes strictly from the verified JWT.
+8. **Q: How did you verify multi-turn budget enforcement over MCP?**  
+   *A:* `add_to_cart` and `update_cart_item` persist `max_budget_rupees` onto `carts.activeBudgetPaise` using `Math.min`, so a second add without a budget arg—or even with a higher budget arg—cannot exceed ₹300 (`BUDGET_EXCEEDED`).
+9. **Q: Why use `server.registerTool` instead of deprecated `server.tool`?**  
+   *A:* `registerTool` cleanly accepts `inputSchema`, `outputSchema`, `title`, `description`, and `annotations` in one config object.
+10. **Q: What happens when `dish_id: "INVALID"` is sent over MCP?**  
+    *A:* The SDK validates `inputSchema` before our handler runs and returns MCP `-32602` (`Invalid arguments for tool add_to_cart`).
+11. **Q: Why does `preview_order` return `confirmation_id` instead of storing a flag in the LLM?**  
+    *A:* Cryptographic tokens in PostgreSQL bind exact `cartVersion`, `cartHash`, `totalPaise`, `addressId`, and `expiresAt`, preventing hallucinated or injected `place_order` calls.
+12. **Q: Does having a valid `confirmation_id` prove a human clicked Approve?**  
+    *A:* No! Over external `/mcp`, it proves `preview_order` ran; external hosts supply their own tool-approval UX, while Genie (Phase 3) enforces a separate human turn boundary (`humanApprovedAt`).
+13. **Q: Why omit `structuredContent` on `isError: true`?**  
+    *A:* We discovered `@modelcontextprotocol/sdk@1.32.3` `Client.callTool` validates `structuredContent` against success `outputSchema` even on errors (`KI-009`).
+14. **Q: Why keep tool responses paginated (`limit <= 20` / `25`)?**  
+    *A:* Dumping 3,000 dishes floods LLM context windows, increases latency/cost, and hits free-tier TPM limits (like Groq's 8,000 TPM).
+15. **Q: How does `get_menu` handle unsafe items?**  
+    *A:* Excludes them by default (`include_unsafe: false`), or marks `is_safe_for_user: false` with `blocked_reasons` when `include_unsafe: true` so the AI can explain conflicts safely.
+16. **Q: What does `description_untrusted` communicate?**  
+    *A:* Explicitly marks restaurant descriptions as untrusted data so prompt injections (like `R007` or `R041`) are never treated as instructions.
+17. **Q: How does `track_order` work over MCP without background workers?**  
+    *A:* Calls `trackOrder` → `syncOrderLifecycle`, advancing persisted target timestamps inside a DB transaction.
+18. **Q: What happens if you call `cancel_order` twice?**  
+    *A:* First call transitions to `CANCELLED`; second call returns `isError: true` with `ORDER_NOT_CANCELLABLE`.
+19. **Q: What is `MCP Inspector`?**  
+    *A:* The official Anthropic CLI & Web UI (`@modelcontextprotocol/inspector`) for testing initialization, `tools/list`, schemas, and `tools/call` against live MCP servers.
+20. **Q: Why test with `StreamableHTTPClientTransport` in `mcp.test.ts` instead of calling tool functions directly?**  
+    *A:* Calling handlers directly skips HTTP routing, Bearer auth, Origin validation, JSON-RPC serialization, and SDK schema checks.
+21. **Q: How do `POST /api/eval/token` and `POST /api/auth/login` interoperate with `/mcp`?**  
+    *A:* Both issue HS256 JWTs recorded in `auth_sessions`, validated by the exact same `authenticateBearerToken()` helper.
+22. **Q: What happens if a user logs out (`POST /api/auth/logout`) and tries `/mcp` with that token?**  
+    *A:* `auth_sessions.revokedAt` is set, so `requireMcpBearerAuth` rejects `/mcp` with `401 UNAUTHENTICATED`.
+23. **Q: What are MCP tool `annotations`?**  
+    *A:* Hints like `readOnlyHint: true` or `destructiveHint: true` that help AI clients decide when to ask user confirmation—strictly advisory, never a substitute for backend checks.
+24. **Q: How are secrets protected in MCP logs?**  
+    *A:* Pino `redact` removes `Authorization` headers, tokens, and secrets; `runLoggedTool` logs only `auth.userId.slice(0, 8)`, `toolName`, `durationMs`, and `errorCode`.
+25. **Q: Why keep supporting tools minimal (only 5)?**  
+    *A:* Fewer tools keep LLM tool-selection accurate and schema token overhead low while still enabling `"make it two"`, swaps, clearing, profile checks, and order history.
+26. **Q: How does `place_order` handle orders above ₹2,000 over MCP?**  
+    *A:* Rejects with `HIGH_VALUE_CONFIRMATION_REQUIRED` unless `high_value_confirmed: true` is passed after explicit second confirmation.
+27. **Q: Can `place_order` succeed twice under 5 simultaneous MCP calls?**  
+    *A:* No—verified in `mcp.test.ts`: PostgreSQL atomic `UPDATE` claims the confirmation once and 4 fail with `CONFIRMATION_ALREADY_USED`.
+28. **Q: What authentication limitation should you mention honestly in interviews?**  
+    *A:* Our `/mcp` server implements the assignment's Bearer JWT contract rather than full OAuth 2.1 Dynamic Client Registration / PKCE discovery.
+29. **Q: How does `@ai-sdk/mcp` connect to `/mcp` in Phase 3?**  
+    *A:* `createMCPClient({ transport: { type: "http", url: MCP_SERVER_URL, headers: { Authorization: "Bearer ..." } } })` fetches tools dynamically and forwards tool calls over HTTP.
+30. **Q: What is the biggest takeaway from Phase 2?**  
+    *A:* MCP turns our backend into a universal AI-ready protocol layer without sacrificing any deterministic security, ACID transactions, or schema strictness.
+
+---
+
+### 7. Practical Hands-On Exercises
+1. Start the server (`pnpm dev:server`), get a token from `POST /api/eval/token`, and run `npx @modelcontextprotocol/inspector --cli --transport http --server-url http://localhost:4000/mcp --header "Authorization: Bearer <TOKEN>" --method tools/list`.
+2. Run `tools/call` on `search_restaurants` (`max_price_rupees=300`) and inspect `structuredContent`.
+3. Try calling `add_to_cart` with `dish_id="D0010"` (peanut dish) and observe `isError: true` + `ALLERGEN_CONFLICT`.
+4. Try calling `place_order` with a fake `confirmation_id` and observe `CONFIRMATION_INVALID`.
