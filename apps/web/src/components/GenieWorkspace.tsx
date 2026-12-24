@@ -44,6 +44,7 @@ import { OrderPreviewCard } from "./OrderPreviewCard";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { SafetyBadgeStrip } from "./SafetyBadgeStrip";
 import { ToolTracePanel } from "./ToolTracePanel";
+import { SpeakMessageControls, VoiceDictationButton } from "./VoiceControls";
 
 interface ConversationSummary {
   id: string;
@@ -106,6 +107,8 @@ export function GenieWorkspace({
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
 
   const [input, setInput] = useState("");
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [voiceMuted, setVoiceMuted] = useState(false);
   const [streaming, setStreaming] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [activePreview, setActivePreview] = useState<OrderPreviewPayload | null>(null);
@@ -738,14 +741,27 @@ export function GenieWorkspace({
                           />
                         )}
 
-                        {msg.model && (
-                          <p className="font-mono-code mt-2 border-t border-[#E5DDD0]/60 pt-1.5 text-[10px] text-[#57534E]">
-                            {msg.model}
-                            {msg.latencyMs ? ` · ${msg.latencyMs}ms` : ""}
-                            {msg.promptTokens || msg.completionTokens
-                              ? ` · ${(msg.promptTokens ?? 0) + (msg.completionTokens ?? 0)} tokens`
-                              : ""}
-                          </p>
+                        {(msg.model || (!isLastStreaming && msg.content)) && (
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5DDD0]/60 pt-1.5">
+                            {msg.model ? (
+                              <p className="font-mono-code text-[10px] text-[#57534E]">
+                                {msg.model}
+                                {msg.latencyMs ? ` · ${msg.latencyMs}ms` : ""}
+                                {msg.promptTokens || msg.completionTokens
+                                  ? ` · ${(msg.promptTokens ?? 0) + (msg.completionTokens ?? 0)} tokens`
+                                  : ""}
+                              </p>
+                            ) : (
+                              <span />
+                            )}
+                            {!isLastStreaming && msg.content && (
+                              <SpeakMessageControls
+                                content={msg.content}
+                                muted={voiceMuted}
+                                onToggleMute={() => setVoiceMuted((v) => !v)}
+                              />
+                            )}
+                          </div>
                         )}
                       </div>
 
@@ -860,6 +876,19 @@ export function GenieWorkspace({
 
         {/* Sticky Liquid-Glass Chat Composer */}
         <div className="shrink-0 px-3 pb-3 pt-1 sm:px-6 sm:pb-4">
+          {voiceNotice && (
+            <div className="mx-auto mb-1.5 flex max-w-3xl items-center justify-between rounded-xl border border-[#FCD34D] bg-[#FEF3C7] px-3 py-1.5 text-[11px] font-medium text-[#92400E]">
+              <span>{voiceNotice}</span>
+              <button
+                type="button"
+                onClick={() => setVoiceNotice(null)}
+                className="ml-2 text-[#92400E]"
+                aria-label="Dismiss voice notice"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -867,6 +896,13 @@ export function GenieWorkspace({
             }}
             className="glass-composer mx-auto flex max-w-3xl items-end gap-2 rounded-2xl p-2"
           >
+            <VoiceDictationButton
+              disabled={streaming}
+              onTranscribed={(transcript) => {
+                setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+              }}
+              onError={setVoiceNotice}
+            />
             <textarea
               rows={1}
               value={input}
@@ -877,7 +913,7 @@ export function GenieWorkspace({
                   void sendMessage(input);
                 }
               }}
-              placeholder="Ask Genie for spicy veg under ₹300, 'make it two', or 'where is my order?'..."
+              placeholder="Ask Genie in English or Hinglish ('300 ke andar spicy veg'), or use Mic..."
               aria-label="Message Genie"
               className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 text-sm text-[#1C1917] placeholder:text-[#57534E]/80 focus:outline-none"
             />

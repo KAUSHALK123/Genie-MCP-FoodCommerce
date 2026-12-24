@@ -13,7 +13,7 @@ import { redactSensitiveForLog } from "./sanitizer.js";
 import type { AgentToolTraceItem, GenieSseEvent } from "./types.js";
 
 const BUDGET_REVISION_PATTERN =
-  /\b(increase|raise|change|update|reset|set)\s+(my\s+|the\s+)?(budget|limit|spending)\b/i;
+  /\b(increase|raise|change|update|reset|set)\s+(my\s+|the\s+)?(budget|limit|spending)\b|(?:budget|limit)\s*(?:₹|rs\.?)?\s*\d*\s*(?:kar\s*do|kardo|badha\s*do|badhao|set\s*karo|change\s*karo)|बजट/i;
 
 export interface RunChatTurnParams {
   userId: string;

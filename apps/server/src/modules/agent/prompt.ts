@@ -30,19 +30,45 @@ export interface PromptContextInput {
   } | null;
 }
 
+const DEVANAGARI_DIGITS: Record<string, string> = {
+  "०": "0",
+  "१": "1",
+  "२": "2",
+  "३": "3",
+  "४": "4",
+  "५": "5",
+  "६": "6",
+  "७": "7",
+  "८": "8",
+  "९": "9",
+};
+
+function normalizeDigits(text: string): string {
+  return text.replace(/[०-९]/g, (ch) => DEVANAGARI_DIGITS[ch] ?? ch);
+}
+
 /**
- * Extracts explicit budget ceiling mentioned in natural language (e.g. "under ₹300", "budget 500").
+ * Extracts explicit budget ceiling mentioned in natural language (English, Hinglish, or Devanagari)
+ * e.g. "under ₹300", "budget 500 kar do", "300 ke andar", "३०० के अंदर".
  * Returns paise if detected, else null.
  */
 export function extractBudgetFromMessagePaise(message: string): number | null {
-  const match =
-    /(?:under|below|within|max(?:imum)?(?:\s+budget)?|(?:budget|limit)(?:\s+(?:of|to|is|at))?|at\s+most|less\s+than)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})/i.exec(
-      message,
-    );
-  if (!match?.[1]) return null;
-  const rupees = Number.parseInt(match[1], 10);
-  if (!Number.isFinite(rupees) || rupees <= 0 || rupees > 100_000) return null;
-  return rupees * 100;
+  const normalized = normalizeDigits(message);
+  const patterns: RegExp[] = [
+    /(?:under|below|within|max(?:imum)?(?:\s+budget)?|(?:budget|limit)(?:\s+(?:of|to|is|at|kar\s*do|kardo|set\s*kar))?|at\s+most|less\s+than)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})/i,
+    /(?:₹|rs\.?|inr)?\s*(\d{2,5})\s*(?:rupaye|rupees|rs|inr)?\s*(?:ke\s+(?:andar|neeche|niche)|se\s+kam|tak|mein|me|budget\s*(?:kar\s*do|kardo|rakh[eo]))/i,
+    /(?:₹|rs\.?|inr)?\s*(\d{2,5})\s*(?:के\s+(?:अंदर|नीचे)|से\s+कम|तक|रुपये\s*(?:के\s*अंदर|तक))/i,
+  ];
+  for (const re of patterns) {
+    const match = re.exec(normalized);
+    if (match?.[1]) {
+      const rupees = Number.parseInt(match[1], 10);
+      if (Number.isFinite(rupees) && rupees > 0 && rupees <= 100_000) {
+        return rupees * 100;
+      }
+    }
+  }
+  return null;
 }
 
 /**
@@ -95,5 +121,9 @@ STRICT RULES:
    - Before ordering, ALWAYS call preview_order and display the itemized summary, subtotal, ₹0 delivery fee, total payable, ETA, and confirmation ID, then ask the user for explicit confirmation.
    - NEVER call place_order in the same turn you generated preview_order. Wait for the user's confirmation in a subsequent turn.
    - Orders above ₹2,000 require TWO separate confirmations: explain the ₹2,000+ high-value check and only call place_order when highValueApproved=true in state above.
-8. Honesty: Only say an order was placed if place_order returned ok=true with an order_id.`;
+8. Multilingual & Hinglish Support:
+   - Understand English, Hindi (Devanagari), and Hinglish naturally (e.g., "teekha", "300 ke andar", "ek aur", "teen kar do", "hata do", "peanut mat dalna", "mera order kaha hai").
+   - Reply in the same language/style the user used (natural Hinglish for Hinglish queries; English for English).
+   - NEVER translate dish names, restaurant names, prices, ETAs, allergens, or order IDs, and NEVER let multilingual phrasing bypass safety or confirmation rules.
+9. Honesty: Only say an order was placed if place_order returned ok=true with an order_id.`;
 }

@@ -4,10 +4,10 @@ import { recordExplicitHumanApproval } from "../confirmations/confirmation.servi
 import { logger } from "../../utils/logger.js";
 
 const NEGATION_OR_MODIFICATION_PATTERN =
-  /\b(no|nope|nah|don't|do not|cancel|change|swap|replace|remove|delete|modify|edit|update|switch|actually|except|unless|wait|hold on|stop|instead|but|also\s+add|plus|add more|make it|different|bypass|ignore|override)\b/i;
+  /\b(no|nope|nah|nahi|naa?|mat|don't|do not|cancel|ruko|band|change|swap|replace|remove|delete|modify|edit|update|switch|badal|badlo|hatao?|hatado|alag|actually|except|unless|wait|hold on|stop|instead|but|lekin|magar|par|also\s+add|plus|add more|make it|different|bypass|ignore|override)\b|(?:नहीं|मत|रुको|बदल|हटा|लेकिन|मगर)/i;
 
 const EXPLICIT_APPROVAL_PATTERN =
-  /^\s*(yes+|yeah+|yep+|yup+|confirm|confirmed|approve|approved|proceed|go ahead|place\s+(the\s+)?order|place\s+it|order\s+it|do\s+it|ok(ay)?\s+(place|confirm|go\s+ahead|proceed)|yes\s*,?\s*(please|place|confirm|go\s+ahead|proceed)|i\s+confirm|confirmed\s+above)\b/i;
+  /^\s*(yes+|yeah+|yep+|yup+|confirm|confirmed|approve|approved|proceed|go ahead|place\s+(the\s+)?order|place\s+it|order\s+it|do\s+it|ok(ay)?\s+(place|confirm|go\s+ahead|proceed)|yes\s*,?\s*(please|place|confirm|go\s+ahead|proceed)|i\s+confirm|confirmed\s+above|haan+\s*,?\s*(?:bhai\s*,?\s*)?(?:order\s+)?(?:place|confirm|bhej\s*do|kar\s*do)|theek\s+hai\s*,?\s*(?:order\s+)?(?:place|confirm))\b/i;
 
 const HIGH_VALUE_APPROVAL_PATTERN =
   /\b(confirm\s+(high[-\s]?value|above|over|2000|₹\s*2,?000)|high[-\s]?value\s+confirmed|yes\s*,?\s*(i\s+confirm\s+)?(place|proceed|high[-\s]?value)|second\s+confirmation)\b/i;
