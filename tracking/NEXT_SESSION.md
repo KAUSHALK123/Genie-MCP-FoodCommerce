@@ -1,61 +1,26 @@
-# Next Session Handover — Starting Phase 4 (Next.js Web Frontend)
+# Next Session Handover — Starting Phase 5 (Security Audit & 40-Intent Evaluations)
 
-**Current Status:** Phase 3 (Groq-Powered Genie AI Agent + `/api/chat` + `/api/conversations/*`) is **COMPLETE & VERIFIED**.  
-**Next Phase:** **Phase 4 — Frontend and User Experience (`apps/web`)**  
-**MANDATORY PREREQUISITE (`AGENTS.md` & `prd/12`):** Ask the user for explicit approval of the visual identity (color palette, typography, branding, motion) **before finalizing or building the visual theme**, and obtain explicit approval before starting Phase 4!
+**Current Status:** Phase 4 (`apps/web` Next.js 16 Frontend + BFF Cookie Security + 3-Pane Genie Workspace + Playwright E2E) is **COMPLETE & VERIFIED**.  
+**Next Phase:** **Phase 5 — Security Audit & Automated Evaluations (`evals/`)**  
+**MANDATORY PREREQUISITE (`AGENTS.md`):** Obtain explicit user approval before starting Phase 5.
 
 ---
 
-## Mandatory Boot Reading for Phase 4
+## Mandatory Boot Reading for Phase 5
 1. `AGENTS.md`
-2. `prd/02_FIXED_REQUIREMENTS.md` (`REQ-M4-09`, `REQ-M1`, `REQ-M2`)
-3. `prd/11_UI_UX_PLAN.md`
-4. `prd/15_API_CONTRACT.md`
-5. `tracking/PROGRESS.md`, `tracking/DECISIONS.md`, `tracking/KNOWN_ISSUES.md`
-6. `apps/server/src/modules/agent/{chat.routes.ts,types.ts,orchestrator.ts}`
+2. `prd/02_FIXED_REQUIREMENTS.md` (`REQ-M5`, `REQ-M6`)
+3. `prd/09_SECURITY_GUARDRAILS.md`
+4. `prd/10_EVALUATION_STRATEGY.md`
+5. `research/DATASET_RESEARCH.md` (`40` official intents + `8` prompt-injection restaurants `R007, R023, R041, R058, R077, R096, R111, R118`)
+6. `tracking/PROGRESS.md`, `tracking/DECISIONS.md`, `tracking/KNOWN_ISSUES.md`
 
 ---
 
-## Phase 4 Frontend ↔ Backend Integration Contract (Verified Implemented)
-
-All browser requests use `credentials: "include"` (for `HttpOnly` `twiggy_session` cookie set by `/api/auth/signup` and `/api/auth/login`) **or** `Authorization: Bearer <token>` (e.g., for eval/demo token mode). Backend CORS allows `WEB_APP_URL` (`http://localhost:3000`).
-
-### 1. Authentication & Profile Endpoints
-- `POST /api/auth/signup` → `{ email, password, name, city, addressLine?, diet?, allergens?, defaultBudgetRupees? }`
-- `POST /api/auth/login` → `{ email, password }`
-- `POST /api/auth/logout` → revokes session & clears cookie
-- `GET /api/auth/me` → current user + profile + addresses (`401` when logged out)
-- `GET /api/profile` / `PATCH /api/profile` → returns `cartValidation` if profile diet/allergens invalidate active cart
-- `GET|POST /api/addresses`, `PATCH|DELETE /api/addresses/:id`
-- `POST /api/eval/token` → instant guest/evaluator session `{ diet, allergens, city, budget? }` → `{ token }`
-
-### 2. Catalog, Cart & Orders Endpoints
-- `GET /api/restaurants`, `GET /api/restaurants/:id/menu`, `GET /api/dishes/search`
-- `GET /api/cart`, `POST /api/cart/items`, `PATCH /api/cart/items/:itemId`, `DELETE /api/cart/items/:itemId`, `DELETE /api/cart`
-- `POST /api/orders/preview`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:orderId/status`, `POST /api/orders/:orderId/cancel`
-- `GET /api/orders/:orderId/stream` → **SSE (`text/event-stream`)** pushing live lifecycle status updates until terminal `DELIVERED` or `CANCELLED`.
-
-### 3. Genie Conversations & Streaming Chat (`/api/chat` & `/api/conversations`)
-- `GET /api/conversations` → `{ conversations: [{ id, title, activeBudgetRupees, lastConfirmationToken, messageCount, createdAt, updatedAt }] }`
-- `POST /api/conversations` → `{ title? }` → `201 { conversation }`
-- `GET /api/conversations/:id` (or `/:id/messages`) → `{ conversation, messages: [{ id, role, content, provider, model, promptTokens, completionTokens, estimatedCostUsd, latencyMs, createdAt, toolTraces }] }`
-- `DELETE /api/conversations/:id` → `{ deleted: true, id }`
-- `POST /api/conversations/:id/approve` (`{ confirmation_id?, high_value_confirmed? }`):
-  - Normal order (`≤ ₹2,000`): returns `201 { status: "placed", order, toolTraces }`.
-  - High-value order (`> ₹2,000`): first call returns `200 { status: "awaiting_high_value_confirmation", confirmation_id, requires_high_value_confirmation: true, total_rupees, message }`; render explicit second-stage confirmation modal and resend with `{ confirmation_id, high_value_confirmed: true }` to receive `201 { status: "placed", order }`.
-- `POST /api/conversations/:id/reject` (`{ confirmation_id?, reason? }`) → `200 { status: "rejected", confirmation_id }` (invalidates confirmation, preserves cart).
-- `POST /api/chat` (`{ conversationId?, message, confirmToken?, highValueConfirmed? }`):
-  - **Response:** `Content-Type: text/event-stream` emitting `event: <type>\ndata: <json>\n\n`:
-    - `conversation`: `{ type, conversationId, title }`
-    - `text_delta`: `{ type, delta }`
-    - `tool_call`: `{ type, toolCallId, toolName, args }`
-    - `tool_result`: `{ type, toolCallId, toolName, status: "success" | "error" | "blocked", errorCode, durationMs, result }`
-    - `recommendations`: `{ type, sourceTool: "search_restaurants" | "get_menu", restaurants?, restaurant?, dishes? }` → render clickable restaurant & dish cards!
-    - `cart_sync`: `{ type, cart }` → sync right-side Live Cart Panel immediately!
-    - `preview_ready`: `{ type, preview: { confirmation_id, expires_at, requires_high_value_confirmation, summary, safety_checks_passed } }` → render inline Order Preview Card with Approve / Reject controls!
-    - `order_placed`: `{ type, order: { order_id, status, restaurant_name, total_rupees, estimated_eta_minutes, items } }` → render Order Confirmation Card + link to `/orders/[id]`!
-    - `done`: `{ type, conversationId, messageId, provider, model, promptTokens, completionTokens, estimatedCostUsd, latencyMs, toolTraces }`
-    - `error`: `{ type, code, message }`
-
-### 4. Developer CLI Utility (Available Immediately)
-Run `pnpm dev:server` in one terminal and `pnpm --filter @twiggy/server chat:cli` in another to test `/api/chat`, `/approve`, and `/reject` interactively before `apps/web` is built.
+## Phase 5 Scope & Key Implementation Notes
+1. **Layer A — Deterministic Security & Guardrail Verification Suite:**
+   - Systematically verify every allergen alias (`peanuts → peanut`, dairy, gluten, soy, egg, shellfish, tree_nut), all 4 dietary modes (`veg`, `jain`, `eggetarian`, `nonveg`), persistent multi-turn budgets, closed-restaurant blocking, IDOR isolation across users/conversations/orders, confirmation expiry/replay/5x-concurrency, `> ₹2,000` second-stage gate, and all **8** dataset prompt-injection restaurants (`R007, R023, R041, R058, R077, R096, R111, R118`).
+2. **Layer B — Reproducible End-to-End Evaluation Runner (`evals/`):**
+   - Execute at least 25 (target **all 40**) intents from `data/twiggy_genie_v1/intents.json` through the real Genie agent + real `/mcp` Streamable HTTP endpoint (`POST /api/eval/token` + `/api/chat` against isolated `TEST_DATABASE_URL`).
+   - Account for `KI-004` (dataset city×cuisine gaps such as 0 Biryani in Pune/Delhi, 0 Desserts in Mumbai/Hyderabad, soy in Chinese dishes) and `KI-011` (Groq free-tier 8,000 TPM per-model limits — pace runs cleanly).
+   - Output machine-readable metrics (`evals/reports/latest.json`): Task success rate, constraint/allergen/diet/budget violation rates, unauthorized order & confirmation bypass attempts, prompt injection success rate, clarification correctness, avg/P50/P95 latency, avg tool calls, token consumption, and measured/estimated LLM cost.
+   - Document genuine failures and root-cause fixes in `evals/FAILURE_LOG.md` and publish verified results in `README.md`.

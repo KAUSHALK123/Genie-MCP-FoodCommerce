@@ -109,3 +109,23 @@
   - Initial live Groq run hit 25s timeouts due to AI SDK default `maxRetries: 2` sleeping inside `429` TPM backoff (~10.9k tokens/turn). Fixed via `compactResultForLlm`, `reasoningEffort: "low"`, `maxRetries: 0`, and `onStepFinish` mid-turn resume across `openai/gpt-oss-120b` → `openai/gpt-oss-20b` → `qwen/qwen3.8-27b`.
   - Allergen test fixture queried `NOT: { allergens: { has: "peanuts" } }` vs DB `"peanut"`, and `placeOrder` returns `order_id` (`ORD-...`) rather than `id` — both aligned cleanly.
 - **Next Session Recommendation:** Obtain explicit user approval for visual design (colors, typography, branding, motion), then execute Phase 4 (Next.js Web Frontend).
+
+---
+
+### Session 005 — Phase 4: Premium Frontend & Full-Stack Integration
+- **Date:** 2026-12-24
+- **Goal:** Implement the user-approved Warm Kitchen Editorial Next.js 16 frontend (`apps/web`), same-origin BFF cookie security layer, 3-pane Genie AI workspace, live cart & SSE order tracking, Windows `run.bat`, and real Playwright desktop/mobile E2E tests (including live Groq ordering).
+- **Files Created / Modified:**
+  - `apps/web/{package.json,next.config.ts,postcss.config.mjs,tsconfig.json,playwright.config.ts,scripts/run-e2e.mjs}`
+  - `apps/web/public/images/{hero-spread,cat-biryani,cat-south-indian,cat-dessert}.jpg`
+  - `apps/web/src/app/api/{backend/[...path]/route.ts,demo-eval-login/route.ts,mcp-discover/route.ts}`
+  - `apps/web/src/app/{globals.css,layout.tsx,page.tsx}` and 13+ App Router routes (`login`, `signup`, `onboarding`, `chat`, `chat/[id]`, `restaurants`, `restaurants/[id]`, `cart`, `orders`, `orders/[id]`, `profile`, `addresses`, `mcp-docs`)
+  - `apps/web/src/{contexts,lib,components}/*` (including `GenieWorkspace`, `LiveCartPanel`, `ToolTracePanel`, `OrderPreviewCard`, `DishCard`, `SafeMarkdown`, `BrandMark`, `AppNavbar`, `RequireAuthGuard`, `SafetyBadgeStrip`)
+  - `apps/web/tests/e2e/{commerce-and-ui.spec.ts,live-groq-chat.spec.ts}`
+  - Root `package.json`, `run.bat`, `pnpm-lock.yaml`, `docs/screenshots/01..07_*.png`, `README.md`, `ARCHITECTURE.md`, PRDs, and `tracking/*`.
+- **Problems Encountered & Resolved:**
+  - Re-ran `pnpm db:generate` after adding `@twiggy/web` and running `pnpm install` so workspace Prisma client artifacts stayed synchronized.
+  - Resolved Playwright strict-mode heading conflicts caused by Next.js 16's `#__next-route-announcer__` alert element by scoping assertions to `getByRole("heading", ...)`.
+  - Avoided rapid cart `+` click race condition against `Preview Order & Confirm` by ensuring quantity mutation completes before preview generation.
+  - Fixed `SafeMarkdown.tsx` table separator row filtering (`| --- |` / Unicode dash separators) after inspecting `05_genie_mobile.png`.
+- **Next Session Recommendation:** Obtain explicit user approval to begin **Phase 5 — Security Audit & 40-Intent Evaluation Suite (`evals/`)**.

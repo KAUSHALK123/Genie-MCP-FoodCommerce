@@ -6,9 +6,10 @@ This file summarizes the high-level architecture of Twiggy Genie. Full specifica
 
 ## Core Components
 
-1. **`apps/web` (Next.js 16 + TypeScript + Tailwind + shadcn/ui)**
-   - Conversational Genie workspace (left conversation rail, center streaming chat + food cards + tool-call trace + preview confirmation controls, right live cart panel).
-   - Standard pages for Auth, Restaurant Browsing, Profile/Allergens, Order History, and SSE Live Order Tracking.
+1. **`apps/web` (Next.js 16 + React 19 + Tailwind CSS v4 + Framer Motion — Implemented in Phase 4)**
+   - **Warm Kitchen Editorial** UI across 13+ routes (`/`, `/login`, `/signup`, `/onboarding`, `/chat`, `/chat/[id]`, `/restaurants`, `/restaurants/[id]`, `/cart`, `/orders`, `/orders/[id]`, `/profile`, `/addresses`, `/mcp-docs`).
+   - **3-Pane Genie Workspace:** Left collapsible conversation rail (`SafeMarkdown` + persisted history), center streaming SSE chat + dish cards + expandable `ToolTracePanel` + `OrderPreviewCard` (with 1-stage and `> ₹2,000` 2-stage HITL controls), and right `LiveCartPanel` synced via `cart_sync` events and REST.
+   - **Same-Origin BFF Cookie Proxy (`/api/backend/[...path]`, `/api/demo-eval-login`, `/api/mcp-discover`):** Keeps the `twiggy_session` JWT in an `HttpOnly` cookie, strips raw tokens from JSON payloads, and pipes `text/event-stream` (`POST /api/chat` and `GET /api/orders/:id/stream`) without buffering.
    - Deployed on **Vercel**.
 
 2. **`apps/server` (Express 5 + TypeScript — Single Deployable Backend Process)**

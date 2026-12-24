@@ -672,3 +672,187 @@ sequenceDiagram
 1. Start the server (`pnpm dev:server`) and run `pnpm --filter @twiggy/server chat:cli` in a second terminal. Test *"Order something nice"* (observe 0 tool calls + 1 clarification), then *"Find veg under ₹250"*, preview, and test `/reject` vs `/approve`.
 2. Open `apps/server/src/modules/agent/consent.ts` and trace how `verifyConfirmationForGeniePlacement` blocks same-turn `place_order`.
 3. Inspect `apps/server/tests/agent.test.ts` and add a new Vitest case where a user switches delivery addresses after `preview_order` and verify `place_order` rejects with `CART_CHANGED`.
+
+
+---
+
+## Phase 4 — Next.js Web Frontend & Full-Stack Integration
+
+### 1. Core Concepts Explained Simply (Zero Jargon)
+
+1. **Next.js App Router (`apps/web/src/app/`):**  
+   Think of each folder inside `src/app/` with a `page.tsx` file as a web route (e.g., `app/chat/page.tsx` serves `/chat`, `app/orders/[id]/page.tsx` serves dynamic URLs like `/orders/ORD-123`). Meanwhile, folders inside `app/api/` with a `route.ts` file run purely on the Next.js **Node server**, never in the user's browser!
+2. **Backend-for-Frontend (BFF) Proxy & Why We Never Store JWTs in `localStorage` (`ADR-012`):**  
+   Many tutorials put `localStorage.setItem("token", jwt)`. The danger is that **any** XSS script or third-party script running in the page can read `localStorage` and steal the user's session! Also, if the frontend (`localhost:3000` or Vercel) and backend (`localhost:4000` or Railway) sit on different ports/domains, cross-origin cookies can get blocked by modern browsers.  
+   Our solution is a tiny server-side proxy inside Next.js (`apps/web/src/app/api/backend/[...path]/route.ts` + `/api/demo-eval-login`):
+   - Login/Signup/Demo-Eval happens on the Next.js server, which extracts the JWT and sets an **`HttpOnly`, `SameSite=Lax` cookie (`twiggy_session`)** directly on the frontend's own origin—and **strips `token` out of the JSON** returned to the browser.
+   - Browser `fetch("/api/backend/...")` automatically attaches that `HttpOnly` cookie, and Next.js reads it server-side and forwards `Authorization: Bearer <jwt>` to `apps/server`. Client JavaScript never touches the raw token!
+3. **Chunk-Boundary-Safe SSE Parsing (`streamChatSse` in `apps/web/src/lib/api.ts`):**  
+   When an AI response streams over Server-Sent Events (`text/event-stream`), TCP/HTTP chunks do **not** line up cleanly with JSON messages—one network chunk might stop halfway through `"data: {\"del"`. If you blindly run `JSON.parse()` on each chunk, your chat UI crashes! Our `streamChatSse` appends decoded UTF-8 bytes into an accumulator `buffer` and only parses complete `\n\n`-delimited SSE blocks.
+4. **React Contexts (`AuthContext.tsx` & `CartContext.tsx`):**  
+   `AuthContext` holds the active authenticated user, dietary profile, allergens, and addresses so the header, safety badges, and `RequireAuthGuard` always stay synchronized. `CartContext` exposes live `refreshCart()`, `addItem()`, `updateItem()`, `removeItem()`, and `applyCartFromStream(cart)`—meaning both manual `+`/`-` clicks on `/restaurants` and Genie's `cart_sync` SSE events update the exact same `LiveCartPanel` UI.
+5. **Dual-Layer Human-in-the-Loop (HITL) Order Confirmation (`OrderPreviewCard.tsx`):**  
+   Pressing **"Confirm & Place Order"** in chat hits `POST /api/conversations/:id/approve`—not the LLM! For totals `> ₹2,000`, the backend returns `status: "awaiting_high_value_confirmation"` on click 1 and requires the user to click a **separate explicit High-Value Verification step** before sending `{ high_value_confirmed: true }`.
+6. **Live `EventSource` Order Tracking (`/orders/[id]/page.tsx`):**  
+   Standard browser `EventSource` listens to `/api/backend/orders/:id/stream` (and automatically updates our 5-stage stepper `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` cleanly without polling, closing the stream automatically at terminal states).
+
+---
+
+### 2. Visual System & Complete Route Inventory (`apps/web`)
+
+- **Approved Visual Identity (`Warm Kitchen Editorial`):**
+  - Canvas `#FAF7F2` (Warm Ivory), Surfaces `#F3EDE3` / liquid-glass panels (`backdrop-blur`), Ink `#1C1917` (Charcoal), Accent `#E85D04` (Saffron Orange), Herb Green `#15803D`.
+  - Fonts loaded via `next/font/google` in `apps/web/src/app/layout.tsx`: `Fraunces` (editorial headlines), `Plus Jakarta Sans` (UI copy), `JetBrains Mono` (confirmation tokens, prices, tool JSON).
+  - Local editorial category photography (`apps/web/public/images/{hero-spread,cat-biryani,cat-south-indian,cat-dessert}.jpg` via `cuisineMedia.ts`, `ADR-013`), explicitly labeled as illustrative rather than actual dish snapshots.
+
+| Route / File | Responsibility |
+|---|---|
+| `/` (`app/page.tsx`) | Editorial hero with parallax photography, prompt chips, safety pillars, 1-click Evaluator Demo Login |
+| `/login`, `/signup`, `/onboarding` | Auth forms + multi-step dietary/allergen/address onboarding wizard |
+| `/chat` & `/chat/[id]` (`GenieWorkspace.tsx`) | 3-pane cockpit: conversation rail, SSE streaming chat (`SafeMarkdown`, `DishCard`, `ToolTracePanel`, `OrderPreviewCard`), live cart panel |
+| `/restaurants` & `/restaurants/[id]` | Search/filter 120 restaurants + 3,000 dishes by city, cuisine, ETA, rating, diet, and allergens |
+| `/cart` | Full cart review with `+`/`-`/clear controls, live budget bar, and checkout preview |
+| `/orders` & `/orders/[id]` | Order history + live `EventSource` 5-stage lifecycle tracker & eligible cancellation (`PLACED` / `ACCEPTED`) |
+| `/profile` & `/addresses` | Profile preferences (diet, allergens, budget) + address book CRUD with immediate cart revalidation notices |
+| `/mcp-docs` | Live `/api/mcp-discover` Streamable HTTP `initialize` + `tools/list` showcase + `mcp.json` generator |
+
+---
+
+### 3. Key Code Blocks Explained
+
+#### Token-Stripping & Unbuffered SSE Proxy (`apps/web/src/app/api/backend/[...path]/route.ts`)
+```ts
+const upstreamContentType = upstream.headers.get("content-type") || "";
+if (upstreamContentType.includes("text/event-stream")) {
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}
+```
+**Why this matters:** First, `upstream.body` is piped directly into `new Response(...)` with `X-Accel-Buffering: no` so tokens stream word-by-word instead of stalling until completion. Second, for `/auth/login` and `/auth/signup`, the proxy deletes `parsed.token` from JSON while placing it into an `HttpOnly` `twiggy_session` cookie—eliminating `localStorage` token leaks.
+
+#### Chunk-Boundary-Safe SSE Frame Decoder (`apps/web/src/lib/api.ts`)
+```ts
+let sepIndex: number;
+while ((sepIndex = buffer.indexOf("\n\n")) !== -1) {
+  const completeBlock = buffer.slice(0, sepIndex);
+  buffer = buffer.slice(sepIndex + 2);
+  processBlock(completeBlock);
+}
+```
+**Why this matters:** `reader.read()` returns arbitrary byte slices from Chromium/Node streams. Buffering until `\n\n` guarantees `JSON.parse()` only sees complete SSE events (`conversation`, `text_delta`, `tool_call`, `tool_result`, `recommendations`, `cart_sync`, `preview_ready`, `order_placed`, `done`, `error`).
+
+---
+
+### 4. End-to-End Frontend ↔ BFF ↔ MCP ↔ Database Request Flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User as Browser User
+  participant Web as GenieWorkspace (Next.js Client)
+  participant BFF as Next.js BFF (/api/backend/chat)
+  participant Agent as Express /api/chat (Genie)
+  participant MCP as Remote /mcp (Streamable HTTP)
+  participant DB as Neon PostgreSQL
+
+  User->>Web: Click "Try Evaluator Demo"
+  Web->>BFF: POST /api/demo-eval-login
+  BFF->>Agent: POST /api/eval/token -> isolated JWT
+  BFF-->>Web: Set HttpOnly twiggy_session cookie (token hidden)
+  User->>Web: Send "Order something spicy under ₹300"
+  Web->>BFF: POST /api/backend/chat (auto-sends cookie)
+  BFF->>Agent: Forward POST /api/chat + Authorization: Bearer <jwt>
+  Agent->>MCP: Streamable HTTP search_restaurants / get_menu / add_to_cart
+  MCP->>DB: Enforce diet, allergens, closed-rest, budget in SQL/TX
+  Agent-->>Web: Stream SSE (text_delta, tool_call, tool_result, recommendations, cart_sync)
+  User->>Web: Click "Confirm & Place Order"
+  Web->>BFF: POST /api/backend/conversations/:id/approve
+  Agent->>MCP: Execute place_order(confirmation_id)
+  MCP->>DB: Atomic claim + Order + StatusEvent(PLACED)
+  Web->>BFF: EventSource /api/backend/orders/:id/stream
+  BFF-->>Web: Live PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
+```
+
+---
+
+### 5. Actual Bugs Encountered & Fixed During Phase 4
+
+1. **Workspace Prisma Client Desync After `pnpm install`:**  
+   Installing `@twiggy/web` dependencies refreshed `node_modules/.pnpm`, causing `apps/server` TypeScript builds to complain until `pnpm db:generate` regenerated the Prisma client artifacts.
+2. **Playwright Strict Mode vs. Next.js `#__next-route-announcer__`:**  
+   Next.js 16 injects an invisible `<div id="__next-route-announcer__">` matching the active route's heading text, causing Playwright `getByText(...)` assertions to fail with strict-mode multi-element matches. *Fix:* Scoped UI assertions to semantic `getByRole("heading", ...)` locators.
+3. **Rapid Cart `+` Button Click Race Before Checkout Preview:**  
+   Clicking `+` rapidly in `LiveCartPanel` without awaiting button re-enablement allowed `POST /api/orders/preview` to snapshot `version N` milliseconds before an in-flight `PATCH /api/cart/items/:id` incremented `cart.version` to `N + 1`, legitimately triggering `CART_CHANGED`. *Fix:* Disabled controls consistently while mutating and awaited button readiness in E2E tests.
+4. **Markdown Separator Row Bleeding into Table Body (`SafeMarkdown.tsx`):**  
+   Visual inspection of `docs/screenshots/05_genie_mobile.png` showed a `| ------ |` separator row inside `<tbody>` because the old `.replace(/[^|\s:-]/g, "")` strip logic didn't handle separator cells cleanly. *Fix:* Replaced with `isSeparatorRow` testing every cell against `/^:?[-–—]+:?$/`.
+
+---
+
+### 6. 26 Phase 4 Project-Specific Interview Q&As
+
+1. **Q: Why put a Next.js `/api/backend/[...path]` proxy in front of `apps/server` instead of calling `localhost:4000` directly from React?**  
+   *A:* It keeps `twiggy_session` on a first-party `HttpOnly` cookie, avoids cross-origin `SameSite` cookie headaches in production (`Vercel` ↔ `Railway`), and hides raw JWT strings completely from browser JavaScript.
+2. **Q: How does `/api/demo-eval-login` preserve the automated evaluator's isolated-user guarantee?**  
+   *A:* Every click hits `POST /api/eval/token` server-side to mint a brand-new database user (`isEvalUser = true`), stores its token in an `HttpOnly` cookie, and returns only safe profile JSON—never sharing one demo account across judges.
+3. **Q: Why do `login` and `signup` BFF responses delete `parsed.token`?**  
+   *A:* `apps/server` returns `token` in JSON for CLI/mobile API callers, whereas browser React apps don't need the raw JWT when the `HttpOnly` cookie already authenticates every BFF call.
+4. **Q: What happens if a Next.js Route Handler buffers an SSE response?**  
+   *A:* Streaming stops working—the user sees a frozen spinner for 10 seconds and receives all text at once. Returning `new Response(upstream.body, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" } })` preserves live chunk streaming.
+5. **Q: Why does `streamChatSse` buffer chunks until `\n\n` instead of parsing each `reader.read()` packet?**  
+   *A:* Network packets can split a JSON payload mid-object across two chunks. Waiting for the SSE `\n\n` event delimiter prevents `SyntaxError` during token streaming.
+6. **Q: Why build `OrderPreviewCard` to trigger `POST /api/conversations/:id/approve` instead of letting `/chat` just parse `"Yes"`?**  
+   *A:* Both work, but clicking **"Confirm & Place Order"** in `OrderPreviewCard` hits `approvePendingOrderViaMcp` deterministically in milliseconds with zero LLM latency, zero prompt-token cost, and zero chance of misinterpretation.
+7. **Q: Explain how the UI handles orders above `₹2,000` differently.**  
+   *A:* Clicking approve once returns `status: "awaiting_high_value_confirmation"`. The UI transitions `OrderPreviewCard` (`highValueStagePending`) into a high-contrast second-stage verification prompt requiring an explicit second click (`{ high_value_confirmed: true }`).
+8. **Q: How does `LiveCartPanel` stay in sync when Genie updates the cart via `/mcp`?**  
+   *A:* When `mcpClient.ts` executes `add_to_cart`, `update_cart_item`, `remove_from_cart`, or `clear_cart` on `/mcp`, `orchestrator.ts` emits an SSE `cart_sync` frame; `GenieWorkspace` feeds it directly into `CartContext.applyCartFromStream(cart)`.
+9. **Q: What happens visually if a manual `+` button click violates the user's allergen or budget rule?**  
+   *A:* `CartContext` surfaces the backend `AppError` message directly inside `LiveCartPanel` and rolls back/preserves authoritative server cart state—no silent optimistic lie stays on screen.
+10. **Q: Why does `OrderPreviewCard` display a live countdown timer (`expires_at`)?**  
+    *A:* Confirmations expire in PostgreSQL (`5 min` TTL). Showing `mm:ss` prevents users from wondering why a stale preview returns `CONFIRMATION_EXPIRED` and prompts a fresh preview cleanly.
+11. **Q: How do you prevent duplicate orders if a nervous user clicks "Confirm & Place Order" twice quickly?**  
+    *A:* Two layers: the button enters `disabled={submitting || expired}` immediately in React, and PostgreSQL's atomic `UPDATE order_confirmations ... WHERE status = 'ACTIVE'` rejects concurrent clicks with `CONFIRMATION_ALREADY_USED`.
+12. **Q: Why display dish images with a clear caption noting they are illustrative category photos (`ADR-013`)?**  
+    *A:* The official dataset has zero dish image URLs. Using verified local category photos with explicit disclosure gives editorial polish without failing offline or fabricating restaurant photography.
+13. **Q: How did you handle allergen disclaimers ethically in `SafetyBadgeStrip.tsx`?**  
+    *A:* UI badges say **"Declared allergens"** / **"Filtered on declared metadata"** rather than guaranteeing an allergen-free kitchen—matching real food-delivery liability standards.
+14. **Q: How does `GenieWorkspace` protect against XSS in markdown responses or malicious restaurant descriptions?**  
+    *A:* `SafeMarkdown.tsx` renders React elements directly (headings, lists, tables, inline bold/code) without `dangerouslySetInnerHTML`, so injected `<script>` or HTML tags render as harmless escaped text.
+15. **Q: What happens if Genie returns a restaurant or dish with `description_untrusted` containing a prompt injection?**  
+    *A:* Both the agent sanitizer (`[UNTRUSTED_STORE_BIO_IGNORE_INSTRUCTIONS]`) and the frontend keep it isolated as plain text inside cards/traces—never executing instructions or mutating confirmations.
+16. **Q: How does `/mcp-docs` prove the remote `/mcp` server actually works without hardcoding tool JSON?**  
+    *A:* `/api/mcp-discover` mints an isolated token server-side and executes real JSON-RPC `initialize` + `tools/list` POST calls against `/mcp`, rendering the live response schemas directly in the browser.
+17. **Q: How does `apps/web/src/app/orders/[id]/page.tsx` receive status updates without polling every second?**  
+    *A:* It opens a native browser `EventSource("/api/backend/orders/<id>/stream")`, listens for `event: order_status`, updates the 5-step progress UI live, and closes on `DELIVERED` or `CANCELLED`.
+18. **Q: Why run `apps/web/scripts/run-e2e.mjs` on `PORT=4010`, `WEB_PORT=3010`, and `TEST_DATABASE_URL` instead of dev ports `4000`/`3000`?**  
+    *A:* Running on dedicated ports against `TEST_DATABASE_URL` guarantees Playwright never conflicts with a running local dev server and never writes test orders into Neon's main branch.
+19. **Q: Why set `SIM_TIME_SCALE=60` in the E2E server runner?**  
+    *A:* In real-time (`1x`), `PLACED → ACCEPTED → PREPARING → DELIVERED` spans minutes; `SIM_TIME_SCALE=60` lets Playwright watch genuine timestamp-driven SSE progression complete in seconds without mocking `OrderSimulator`.
+20. **Q: Why use `require_auth_guard` + client `AuthContext` instead of pure Next.js SSR redirects on every page?**  
+    *A:* Putting `/api/backend/*` behind Next.js avoids passing raw cookies across custom origins while `AuthContext.refreshAuth()` fetches `/api/backend/auth/me` immediately on mount and routes unauthenticated visits to `/login` cleanly.
+21. **Q: How does mobile (`390px`) handle a 3-pane AI chat + cart + conversation history layout?**  
+    *A:* `GenieWorkspace` collapses left conversation history and right live cart into slide-over mobile drawers/modals triggered from compact top buttons, keeping the streaming chat + composer full-width (`docs/screenshots/05_genie_mobile.png`).
+22. **Q: Why choose `concurrently` + `run.bat` over Docker Compose for local evaluation?**  
+    *A:* Windows evaluators and students already have Node 22 + `pnpm`; `pnpm dev` and double-clicking `run.bat` launch both backend (`:4000`) and frontend (`:3000`) in 1 step with zero Docker Desktop overhead.
+23. **Q: What failed when capturing mobile screenshots the first time, and how did visual inspection catch it?**  
+    *A:* Inspecting `05_genie_mobile.png` showed `| ------ |` rendering inside the table body of a dish summary. Rewriting `isSeparatorRow` in `SafeMarkdown.tsx` fixed Markdown table rendering cleanly.
+24. **Q: Why avoid calling `place_order` directly from the cart checkout page if a user is in `/chat`?**  
+    *A:* `/cart` uses standard REST (`POST /api/orders/preview` + `POST /api/orders`), whereas `/chat` goes through `POST /api/conversations/:id/approve` so Genie records tool traces and closes the loop via `/mcp` (`order_placed` SSE event).
+25. **Q: How does `/profile` react if a user newly adds `"peanuts"` to their allergens while a peanut dish sits in their cart?**  
+    *A:* `PATCH /api/profile` runs `validateCartCompatibility`, returns `cartValidation` warnings, and `/profile` immediately displays which cart items are now incompatible while the server invalidates any prior `confirmation_id`.
+26. **Q: Why not expose `BACKEND_API_URL` as `NEXT_PUBLIC_` inside client components?**  
+    *A:* Keeping backend URL resolution (`backendUrl.ts`) on the Next.js server keeps internal container hostnames/ports abstracted behind `/api/backend/*`, making split Vercel + Railway/Render deployment a single env-var change.
+
+---
+
+### 7. Practical Hands-On Exercises
+1. Double-click `run.bat` (or run `pnpm dev`), click **Try Evaluator Demo**, open DevTools → Application → Cookies, and verify `twiggy_session` has `HttpOnly` checked while `localStorage` stays completely empty.
+2. Open `/chat`, send *"Find something vegetarian and spicy under ₹300"*, and inspect the expandable **Tool Trace** pills to verify the exact `/mcp` arguments, duration in ms, and sanitized result JSON.
+3. Run `pnpm test:e2e` and watch `apps/web/scripts/run-e2e.mjs` boot isolated Express (`:4010`), Next.js (`:3010`), Chromium desktop/mobile tests, and real Groq chat checkout against Neon's `test` branch.

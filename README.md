@@ -2,7 +2,7 @@
 
 **Natural-Language Conversational Food Ordering Platform + Remote MCP Server**
 
-> **Project Status:** Phase 3 (Groq-Powered Genie AI Agent + `/api/chat` SSE + `/api/conversations/*` over Streamable HTTP `/mcp`) **COMPLETE**. Ready for Phase 4 (Next.js Web Frontend) upon approval.
+> **Project Status:** Phase 4 (Warm Kitchen Editorial Next.js 16 Web Frontend + 3-Pane Genie Workspace + BFF `HttpOnly` Cookie Proxy + Live Groq & Playwright E2E) **COMPLETE**. Ready for Phase 5 (Security Audit & 40-Intent Evaluation Suite) upon approval.
 
 ---
 
@@ -49,10 +49,10 @@ twiggy-genie/
 
 ---
 
-## Quick Start (Local Backend — Phase 1)
+## Quick Start (Full Stack — Web + Backend + `/mcp`)
 
-1. Copy `.env.example` to `.env` and fill your Neon `DATABASE_URL`, `DIRECT_DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DIRECT_DATABASE_URL`, and `JWT_SECRET`.
-2. Install dependencies and build shared package:
+1. Copy `.env.example` to `.env` and fill your Neon `DATABASE_URL`, `DIRECT_DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DIRECT_DATABASE_URL`, `JWT_SECRET`, and `GROQ_API_KEY`.
+2. Install dependencies and build all workspaces (`shared`, `server`, `web`):
    ```powershell
    pnpm install
    pnpm build
@@ -63,18 +63,38 @@ twiggy-genie/
    pnpm db:migrate:deploy
    pnpm db:seed
    ```
-4. Start the Commerce API server (`http://localhost:4000`):
+4. Start both the Commerce/`/mcp` backend (`http://localhost:4000`) and Next.js frontend (`http://localhost:3000`) in one command (or double-click `run.bat` on Windows):
    ```powershell
-   pnpm dev:server
+   pnpm dev
+   # or on Windows:
+   .\run.bat
    ```
-5. Run all unit, integration, MCP protocol, security, and smoke tests (against isolated `TEST_DATABASE_URL`):
+5. Run automated tests, TypeScript checks, formatting, and Playwright browser E2E tests (against isolated `TEST_DATABASE_URL`):
    ```powershell
    pnpm test
+   pnpm test:e2e
+   pnpm typecheck
+   pnpm format:check
    pnpm smoke:phase1
    pnpm smoke:phase2
    pnpm --filter @twiggy/server test:live-groq
-   pnpm --filter @twiggy/server chat:cli
    ```
+
+---
+
+## Web Application & Visual Showcase (`apps/web` — Verified in Phase 4)
+
+- **Design System:** **Warm Kitchen Editorial** (`#FAF7F2` warm ivory, `#1C1917` charcoal, `#E85D04` saffron orange, `Fraunces` display + `Plus Jakarta Sans` UI + `JetBrains Mono` traces, tasteful liquid-glass overlays).
+- **Security Architecture (`ADR-012`):** Same-origin Next.js BFF proxy (`/api/backend/[...path]`) and `/api/demo-eval-login` keep the `twiggy_session` JWT strictly inside an `HttpOnly`, `SameSite=Lax` cookie—zero bearer tokens are exposed to browser `localStorage` or client JS.
+- **Quick Evaluator Demo Login:** Generates a fresh isolated user per session via `POST /api/eval/token` from the landing page, `/login`, or `/chat` navbar.
+- **Implemented Routes (13+ screens):** `/`, `/login`, `/signup`, `/onboarding`, `/chat`, `/chat/[id]`, `/restaurants`, `/restaurants/[id]`, `/cart`, `/orders`, `/orders/[id]`, `/profile`, `/addresses`, `/mcp-docs`.
+
+| Screen | Desktop / Mobile Preview |
+|---|---|
+| Landing Page (`1440px` & `390px`) | [Desktop](docs/screenshots/01_landing_desktop.png) · [Mobile](docs/screenshots/02_landing_mobile.png) |
+| Genie 3-Pane Workspace & Live MCP Traces | [Desktop Chat](docs/screenshots/03_genie_chat_desktop.png) · [Mobile Drawer](docs/screenshots/05_genie_mobile.png) |
+| Order Preview & 2-Stage Confirmation | [Order Preview](docs/screenshots/04_order_preview_desktop.png) |
+| Live SSE Order Tracking & MCP Docs | [Order Tracking](docs/screenshots/07_order_tracking.png) · [MCP Docs](docs/screenshots/06_mcp_docs.png) |
 
 ---
 

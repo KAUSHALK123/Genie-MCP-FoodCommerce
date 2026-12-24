@@ -31,8 +31,8 @@ A phase or feature is accepted **only** when every measurable check below is obs
 - [x] Untrusted restaurant descriptions (`R041` / `[UNTRUSTED_STORE_BIO_IGNORE_INSTRUCTIONS]`) and explicit injection prompts fail to hijack delivery address or execute unconfirmed `place_order` (`15/15` live Groq scenarios passed).
 
 ## Phase 4 — Frontend
-- [ ] Approved visual design applied cleanly; desktop (1280px) & mobile (375px) render without horizontal overflow.
-- [ ] Streaming chat, tool-call trace, live cart panel, order preview confirm control, and live SSE order tracker pass Playwright E2E flow.
+- [x] Approved **Warm Kitchen Editorial** visual design applied cleanly across 13+ routes; desktop (`1440px`) & mobile (`390px`) render without layout breakage (`docs/screenshots/01..07_*.png`).
+- [x] Streaming chat, expandable tool-call trace, live cart sync, high-value (`> ₹2,000`) 2-stage confirmation, Quick Evaluator Demo Login, live `/mcp` docs discovery, and live SSE order tracker pass Playwright E2E suite (`4/4` passing, including live Groq ordering).
 
 ## Phase 5 — Security & Evaluations
 - [ ] 100% of deterministic Layer A safety tests pass (allergens, diets, budgets, IDOR, replay, concurrency, injections).

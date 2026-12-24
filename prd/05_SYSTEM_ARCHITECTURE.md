@@ -12,7 +12,7 @@
 
 ## 2. Trust Boundaries
 
-- **Boundary 1 (Browser → Backend):** Next.js client (`apps/web`) cannot write to PostgreSQL, override user IDs, or bypass backend checks.
+- **Boundary 1 (Browser → BFF → Backend):** Browser client code uses same-origin Next.js BFF routes (`/api/backend/[...path]`, `/api/demo-eval-login`) backed by an `HttpOnly` `twiggy_session` cookie (zero raw JWTs stored in `localStorage`). Next.js cannot write to PostgreSQL, override user IDs, or bypass backend checks.
 - **Boundary 2 (External Client / Agent → `/mcp`):** Every `/mcp` HTTP call enforces Origin allowlisting (DNS-rebinding protection) and a valid Bearer JWT (`requireMcpBearerAuth`). `userId` is extracted solely from the verified token and bound to a fresh request-scoped stateless `McpServer` (`sessionIdGenerator: undefined`), never from LLM arguments.
 - **Boundary 3 (LLM ↔ MCP Tools):** The LLM cannot execute SQL, access filesystem/secrets, or call `place_order` without a valid server-minted `confirmation_id` AND (for Genie) server-verified explicit user approval.
 - **Boundary 4 (Dataset Strings → LLM Context):** Restaurant descriptions are tagged as untrusted data; system instructions always take precedence.

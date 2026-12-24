@@ -91,6 +91,11 @@
 - `POST /api/conversations/:id/reject` → `{ confirmation_id?, reason? }` → Invalidates pending confirmation without placing an order; keeps cart intact.
 - `POST /api/chat` → `{ conversationId?, message, confirmToken?, highValueConfirmed? }` → Streams SSE (`event: <type>\ndata: <json>\n\n`): `conversation`, `text_delta`, `tool_call`, `tool_result`, `recommendations`, `cart_sync`, `preview_ready`, `order_placed`, `done`, `error`.
 
+### Next.js BFF Proxy Routes (`apps/web/src/app/api/*`) — Implemented Phase 4 (`ADR-012`)
+- `ALL /api/backend/[...path]` → Same-origin proxy forwarding requests and `twiggy_session` `HttpOnly` cookie to `apps/server/api/*`, stripping raw `token` fields from login/signup JSON responses while setting `twiggy_session` (`HttpOnly`, `SameSite=Lax`), and piping `text/event-stream` with zero buffering.
+- `POST /api/demo-eval-login` → Server-side BFF call to `POST /api/eval/token` + `GET /api/auth/me`; sets isolated `HttpOnly` `twiggy_session` cookie and returns `{ authenticated, user, profile, addresses }` with zero JWT exposure to client JavaScript.
+- `GET /api/mcp-discover` → Server-side BFF probe minting an isolated evaluator token and executing real Streamable HTTP JSON-RPC `initialize` + `tools/list` against `/mcp` for `/mcp-docs`.
+
 ---
 
 ## 3. Delivery ETA & Persistent Order Lifecycle Math

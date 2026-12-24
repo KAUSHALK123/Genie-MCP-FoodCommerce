@@ -11,8 +11,8 @@ Every version below was checked directly against the npm registry (`npm view`) o
 |---|---|---|---|---|
 | **Runtime & Monorepo** | Node.js LTS + `pnpm` workspaces | Node `v22.14.0`, pnpm `11.10.0` (installed locally) | npm workspaces, Turborepo | `pnpm` is already installed (`11.10.0`), fast on Windows, strict workspace isolation. No Turborepo overhead needed for 3 packages. |
 | **Language** | TypeScript | `5.x` | JavaScript | End-to-end static typing shared across `packages/shared`, `apps/server`, and `apps/web`. |
-| **Frontend Framework** | Next.js + React | `next@16.5.3` | Vite + React SPA | App Router, SSR landing/SEO, seamless deployment on Vercel, standard React ecosystem. |
-| **Styling & UI** | Tailwind CSS + shadcn/ui + Framer Motion | `framer-motion` / `motion` (verify current `motion` vs `framer-motion` package in Phase 4) | Chakra UI, MUI | Fast, clean, accessible primitives with full visual customization after design approval. |
+| **Frontend Framework** | Next.js + React | `next@^16.1.1` (`16.5.3` resolved), `react@^19.0.0` (verified Phase 4) | Vite + React SPA | App Router, server BFF cookie proxy routes (`/api/backend/[...path]`), seamless deployment on Vercel. |
+| **Styling & UI** | Tailwind CSS v4 + Framer Motion + Lucide | `tailwindcss@^4.1.4`, `framer-motion@^12.6.2`, `lucide-react@^0.487.0` (verified Phase 4) | Chakra UI, MUI | Utility-first styling, liquid-glass design tokens, accessible primitives, restraint-focused motion. |
 | **Backend API** | Express.js | `express@5.3.0` | Fastify, Hono | First-class examples in official MCP SDK (`StreamableHTTPServerTransport`); Express 5 natively handles rejected async route promises. |
 | **Validation** | Zod | `zod@4.3.6` (verified compatible with `@modelcontextprotocol/sdk@1.32.3`) | Valibot, Joi | Single schema language shared between REST validation, MCP `inputSchema`/`outputSchema`, and AI SDK tool schemas. |
 | **Database & ORM** | PostgreSQL (Neon) + Prisma ORM | `prisma@7.10.1` + `@prisma/adapter-pg@7.10.1` | Drizzle ORM, raw `pg` | Stable v7 with `prisma.config.ts` and `pg` pooler adapter; clean migrations and atomic transactions. |
@@ -20,7 +20,7 @@ Every version below was checked directly against the npm registry (`npm view`) o
 | **Agent Orchestration** | Vercel AI SDK + MCP Client | `ai@7.1.17`, `@ai-sdk/mcp@2.0.121` (verified Phase 3) | LangChain JS, custom loop | Native tool calling (`maxRetries: 0` + `onStepFinish` mid-turn resume), SSE streaming, and `createMCPClient` over Streamable HTTP `/mcp`. |
 | **LLM Providers** | Groq (Primary) + Gemini (Optional) | `@ai-sdk/groq@4.0.101`, `@ai-sdk/google@4.0.148` (verified Phase 3) | OpenAI, Anthropic | Groq `openai/gpt-oss-120b` (`reasoningEffort: low`) with automatic mid-turn fallback to `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` (`131k` context; free-tier 8,000 TPM per-model buckets). |
 | **Security & Auth** | Argon2id + Signed JWT (`jose`) | `argon2@0.45.3`, `jose@5.x/6.x` | `bcryptjs`, `jsonwebtoken` | Argon2id is OWASP's top password hash; `jose` is standard, zero-native-dep JWT signing/verification. |
-| **Testing** | Vitest + Supertest + Playwright | `vitest@5.1.2` | Jest | Fast TypeScript-native unit/integration tests + real browser E2E tests. |
+| **Testing** | Vitest + Supertest + Playwright | `vitest@5.1.2`, `@playwright/test@^1.52.0` (verified Phase 4) | Jest | Fast TypeScript-native unit/integration tests + Chromium desktop/mobile E2E tests. |
 | **Deployment** | Vercel (Web) + Railway/Render (Server) + Neon (DB) | Verified free/hobby tiers | Fly.io, AWS ECS | Zero-cost/low-cost student deployment; Neon does not auto-delete DB after 30 days (unlike Render free PG). |
 
 ---
@@ -39,7 +39,7 @@ Every version below was checked directly against the npm registry (`npm view`) o
 
 ---
 
-## 3. Pending User Approvals
+## 3. Approved Decisions & Remaining Choices
 
-- **Frontend Visual Identity:** Exact color palette, font pairing, branding, and animation style are **NOT finalized** in Phase 0 and require explicit user approval before Phase 4 UI implementation.
+- **Frontend Visual Identity:** **Approved & Implemented in Phase 4** — **Warm Kitchen Editorial** (`#FAF7F2` warm ivory, `#1C1917` charcoal, `#E85D04` saffron orange, `Fraunces` + `Plus Jakarta Sans` + `JetBrains Mono`, liquid-glass surfaces, custom SVG `BrandMark`).
 - **Hosting Account Choice:** User to confirm Railway vs Render for `apps/server` before Phase 7 deployment.

@@ -79,3 +79,12 @@
 ### KI-012: Google Gemini Live Execution Pending Key
 - **Severity:** Low (Info)
 - **Observation:** `@ai-sdk/google@4.0.148` is wired and typechecked, but `GEMINI_API_KEY` is blank while Groq serves as primary (`15/15` verified). Live Gemini evaluation remains unverified until a Google AI Studio key is added.
+
+### KI-013: Next.js 16 `#__next-route-announcer__` & Rapid Cart Mutation Sync in Browser E2E (Resolved)
+- **Severity:** Low (Resolved in Phase 4)
+- **Observation:** Next.js 16 renders a hidden `#__next-route-announcer__` alert duplicating page heading text, tripping bare Playwright `getByText` locators, and rapid `+` clicks before `PATCH /api/cart/items/:id` settles can race `preview_order` (`CART_CHANGED`).
+- **Resolution:** Scoped Playwright locators to semantic headings and awaited disabled/enabled state on `+` controls during rapid cart clicks cleanly.
+
+### KI-014: Dataset Dish Images Use Local Illustrative Category Photography (`ADR-013`)
+- **Severity:** Informational
+- **Observation:** `twiggy_genie_v1` provides zero dish/restaurant image URLs. Rather than breaking offline builds with external hotlinks or claiming stock photos are real kitchens, `apps/web/public/images/` ships 4 curated category photos explicitly labeled as illustrative editorial photography.

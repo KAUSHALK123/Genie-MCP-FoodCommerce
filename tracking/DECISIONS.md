@@ -92,3 +92,20 @@
 - **Context:** Groq's free tier enforces `8,000` TPM **per model** (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`), and AI SDK's default `maxRetries: 2` sleeps `> 25s` on `429` before throwing, hitting `AGENT_TIMEOUT_MS`. Meanwhile verbose restaurant search JSON (~1,600 tokens) rapidly exhausts single-model TPM during multi-step tool chains.
 - **Selected Approach:** Set `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-120b` (`reasoningEffort: "low"`), `maxRetries: 0` on Groq `streamText`, capture completed tool steps via `onStepFinish` to resume cleanly mid-turn on `openai/gpt-oss-20b` / `qwen/qwen3.8-27b` without repeating cart mutations, and strip redundant `_paise`/extra catalog bloat from LLM-facing payloads inside `compactResultForLlm` while preserving full objects for UI SSE events.
 - **Approval Status:** Implemented & Verified in Phase 3 (`15/15` live Groq scenarios passed, avg `3,865 ms`).
+
+---
+
+### ADR-012: Next.js Same-Origin BFF Proxy (`HttpOnly` Session Cookie) for Backend REST & SSE
+- **Context:** Direct cross-origin calls from `http://localhost:3000` (or future Vercel web origin) to `apps/server` risk cross-site cookie issues in browsers (`SameSite` / third-party cookie restrictions) or tempt frontends into storing raw bearer JWTs in `localStorage`. Meanwhile, Next.js pages need clean SSE streaming (`POST /api/chat`, `GET /api/orders/:id/stream`) and 1-click Evaluator Demo Login (`POST /api/eval/token`).
+- **Alternatives Considered:** (A) Store Bearer JWTs in `localStorage` and call `NEXT_PUBLIC_API_BASE_URL` directly; (B) Route all browser REST and SSE requests through first-party Next.js App Router BFF handlers (`/api/backend/[...path]`, `/api/demo-eval-login`, `/api/mcp-discover`) that set/read a first-party `HttpOnly`, `SameSite=Lax` `twiggy_session` cookie and never expose raw tokens to browser JavaScript.
+- **Selected Approach:** Option B — Same-origin Next.js BFF proxy forwarding `twiggy_session` as both `Cookie` and `Authorization: Bearer`, stripping `token` from `/auth/login` and `/auth/signup` JSON responses, and piping SSE streams via `ReadableStream` without buffering.
+- **Reasoning:** Completely eliminates JWT exposure to XSS/`localStorage`, prevents third-party cookie blocking in future split-domain deployments (Vercel + Railway/Render), and guarantees Evaluator Demo Login works via `HttpOnly` cookies too.
+- **Approval Status:** Implemented & Verified in Phase 4 (`4/4` Playwright E2E tests passed).
+
+---
+
+### ADR-013: Local Curated Editorial Category Photography Over External Stock Hotlinks
+- **Context:** The `twiggy_genie_v1` dataset contains 120 restaurants and 3,000 dishes without food photo URLs, and external hotlinks (`unsplash`, CDN URLs) can fail offline, break under CSP/proxy rules, or look mismatched.
+- **Selected Approach:** Generate and commit lightweight local category photography (`apps/web/public/images/{hero-spread,cat-biryani,cat-south-indian,cat-dessert}.jpg`) mapped deterministically by cuisine in `apps/web/src/lib/cuisineMedia.ts`, paired with honest UI copy framing imagery as illustrative editorial category photography rather than authentic restaurant photos.
+- **Reasoning:** Guarantees zero broken `<img>` tags in offline/sandboxed Playwright CI, preserves fast local load times, and upholds truthfulness rules (never claiming stock art is an actual restaurant's kitchen photo).
+- **Approval Status:** Implemented & Verified in Phase 4.
