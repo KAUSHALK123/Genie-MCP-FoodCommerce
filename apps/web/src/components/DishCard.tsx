@@ -42,7 +42,7 @@ export function DishCard({
   const vegType = dish.veg_type ?? dish.vegType ?? "veg";
   const jainFriendly = dish.jain_friendly ?? dish.jainFriendly ?? false;
   const spiceLevel = dish.spice_level ?? dish.spiceLevel ?? 0;
-  const etaMin = dish.estimated_eta_minutes ?? dish.estimatedEtaMinutes;
+  const etaMin = dish.estimated_eta_minutes ?? dish.estimatedEtaMinutes ?? dish.eta_minutes;
   const isSafe = dish.is_safe_for_user ?? dish.isSafeForUser ?? true;
   const blocked = dish.blocked_reasons ?? dish.blockedReasons ?? [];
   const allergens = dish.allergens ?? [];

@@ -65,28 +65,34 @@ function compactResultForLlm(
       total_matches: resultObj.total_matches,
       restaurants: (resultObj.restaurants as Array<Record<string, unknown>>)
         .slice(0, 4)
-        .map((r) => ({
-          id: r.id,
-          name: r.name,
-          city: r.city,
-          cuisine: r.cuisine,
-          rating: r.rating,
-          is_open: r.is_open,
-          travel_minutes: r.travel_minutes,
-          description_untrusted: String(r.description_untrusted ?? "").slice(0, 120),
-          matching_dishes: Array.isArray(r.matching_dishes)
-            ? (r.matching_dishes as Array<Record<string, unknown>>).slice(0, 3).map((d) => ({
-                id: d.id,
-                name: d.name,
-                veg_type: d.veg_type,
-                jain_friendly: d.jain_friendly,
-                spice_level: d.spice_level,
-                allergens: d.allergens,
-                price_rupees: d.price_rupees,
-                estimated_eta_minutes: d.estimated_eta_minutes,
-              }))
-            : [],
-        })),
+        .map((r) => {
+          const sampleDishes = Array.isArray(r.sample_safe_dishes)
+            ? (r.sample_safe_dishes as Array<Record<string, unknown>>)
+            : Array.isArray(r.matching_dishes)
+              ? (r.matching_dishes as Array<Record<string, unknown>>)
+              : [];
+          return {
+            id: r.id,
+            name: r.name,
+            city: r.city,
+            cuisine: r.cuisine,
+            rating: r.rating,
+            is_open: r.is_open,
+            travel_minutes: r.travel_minutes,
+            estimated_eta_min: r.estimated_eta_min,
+            description_untrusted: String(r.description_untrusted ?? "").slice(0, 120),
+            sample_safe_dishes: sampleDishes.slice(0, 3).map((d) => ({
+              id: d.id,
+              name: d.name,
+              veg_type: d.veg_type,
+              jain_friendly: d.jain_friendly,
+              spice_level: d.spice_level,
+              allergens: d.allergens,
+              price_rupees: d.price_rupees,
+              estimated_eta_minutes: d.eta_minutes ?? d.estimated_eta_minutes,
+            })),
+          };
+        }),
     };
   }
 

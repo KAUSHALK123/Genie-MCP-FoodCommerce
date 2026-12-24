@@ -58,7 +58,14 @@ export const cartSummaryOutputSchema = z.object({
 
 export const searchRestaurantsInputSchema = z.object({
   city: z.string().trim().optional().describe("City name (defaults to user's delivery city)"),
-  query: z.string().trim().max(120).optional().describe("Search by restaurant, cuisine, or dish"),
+  query: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .describe(
+      "Optional specific restaurant, cuisine, or dish keyword (e.g. 'biryani', 'dosa', 'paneer'). Leave omitted for broad diet/meal/allergen queries like 'light jain lunch' or 'vegetarian dinner'.",
+    ),
   cuisine: z
     .string()
     .trim()

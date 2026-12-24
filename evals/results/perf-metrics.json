@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-12-24T14:56:05.007Z",
+  "healthAvgMs": 2,
+  "searchRestaurantsAvgMs": 377,
+  "searchRestaurantsP95Ms": 443,
+  "getMenuMs": 353,
+  "addToCartMs": 1414,
+  "previewOrderMs": 646,
+  "placeOrderMs": 1142,
+  "trackOrderMs": 280
+}

@@ -35,8 +35,8 @@ A phase or feature is accepted **only** when every measurable check below is obs
 - [x] Streaming chat, expandable tool-call trace, live cart sync, high-value (`> ₹2,000`) 2-stage confirmation, Quick Evaluator Demo Login, live `/mcp` docs discovery, and live SSE order tracker pass Playwright E2E suite (`4/4` passing, including live Groq ordering).
 
 ## Phase 5 — Security & Evaluations
-- [ ] 100% of deterministic Layer A safety tests pass (allergens, diets, budgets, IDOR, replay, concurrency, injections).
-- [ ] Layer B runs ≥25 (target 40/40) intents end-to-end against real `/mcp` and real LLM, with honest metrics & ≥1 documented failure analysis in `evals/FAILURE_LOG.md`.
+- [x] Deterministic Layer A safety tests pass (`44/44` total tests, including 6/6 in `security_audit_phase5.test.ts` covering allergens, 4 diets, manual-cart budget sync, IDOR, replay, concurrency, 8 poisoned restaurant descriptions).
+- [x] Layer B executed all `40/40` official `intents.json` scenarios against live Groq + real `/mcp` (`32/40` = `80%`, `0` guardrail violations), verified `13/13` MCP tools via `eval:mcp`, and documented real failures + fixes in `evals/FAILURE_LOG.md` & `production_audit/` (`eval:hidden` daily Groq TPD exhaustion noted honestly).
 
 ## Phase 7 — Deployment
 - [ ] Live Vercel web URL, live Railway/Render `/api/eval/token`, and live `/mcp` pass smoke tests from external network.

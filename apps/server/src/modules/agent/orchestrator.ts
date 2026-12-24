@@ -3,6 +3,7 @@ import { AppError, ERROR_CODES } from "@twiggy/shared";
 import { getEnv } from "../../config/env.js";
 import { getPrisma } from "../../database/prisma.js";
 import { viewCart } from "../carts/cart.service.js";
+import { invalidateActiveConfirmations } from "../guardrails/guardrail.service.js";
 import { logger } from "../../utils/logger.js";
 import { resolveTurnConsentBoundary } from "./consent.js";
 import { connectGenieMcpSession } from "./mcpClient.js";
@@ -91,20 +92,53 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
     title: conversation.title,
   });
 
-  // Resolve and propagate explicit budget across turns safely
+  // Resolve and propagate explicit budget across turns AND onto Cart.activeBudgetPaise
+  // so manual REST /api/cart/* requests cannot bypass an active conversation budget.
   const extractedBudgetPaise = extractBudgetFromMessagePaise(params.message);
   let effectiveSessionBudgetPaise = conversation.activeBudgetPaise;
   if (extractedBudgetPaise !== null) {
+    const isExplicitRevision = BUDGET_REVISION_PATTERN.test(params.message);
     if (
       effectiveSessionBudgetPaise === null ||
       extractedBudgetPaise <= effectiveSessionBudgetPaise ||
-      BUDGET_REVISION_PATTERN.test(params.message)
+      isExplicitRevision
     ) {
       effectiveSessionBudgetPaise = extractedBudgetPaise;
       await prisma.conversation.update({
         where: { id: conversation.id },
         data: { activeBudgetPaise: effectiveSessionBudgetPaise },
       });
+
+      const targetCartBudgetPaise =
+        user.profile.defaultBudgetPaise !== null
+          ? Math.min(user.profile.defaultBudgetPaise, effectiveSessionBudgetPaise)
+          : effectiveSessionBudgetPaise;
+
+      const existingCart = await prisma.cart.findUnique({
+        where: { userId: params.userId },
+        select: { id: true, activeBudgetPaise: true },
+      });
+
+      if (!existingCart) {
+        await prisma.cart.create({
+          data: {
+            userId: params.userId,
+            activeBudgetPaise: targetCartBudgetPaise,
+          },
+        });
+      } else if (
+        existingCart.activeBudgetPaise === null ||
+        targetCartBudgetPaise < existingCart.activeBudgetPaise ||
+        isExplicitRevision
+      ) {
+        if (existingCart.activeBudgetPaise !== targetCartBudgetPaise) {
+          await prisma.cart.update({
+            where: { id: existingCart.id },
+            data: { activeBudgetPaise: targetCartBudgetPaise },
+          });
+          await invalidateActiveConfirmations(prisma, params.userId);
+        }
+      }
     }
   }
 
@@ -278,6 +312,13 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
           event: "genie_llm_attempt_failed",
         });
         if (!canFallback) {
+          if (isTransientLlmError(err)) {
+            throw new AppError(
+              ERROR_CODES.RATE_LIMITED,
+              "AI provider is temporarily rate-limited across fallback models. Please retry in a few seconds.",
+              429,
+            );
+          }
           throw err;
         }
         if (stepMessagesThisAttempt.length > 0) {
@@ -287,6 +328,13 @@ export async function runChatTurn(params: RunChatTurnParams): Promise<RunChatTur
     }
 
     if (!completed && lastError) {
+      if (isTransientLlmError(lastError)) {
+        throw new AppError(
+          ERROR_CODES.RATE_LIMITED,
+          "AI provider is temporarily rate-limited across fallback models. Please retry in a few seconds.",
+          429,
+        );
+      }
       throw lastError;
     }
 

@@ -754,7 +754,7 @@ export function GenieWorkspace({
                         <div className="grid gap-3 sm:grid-cols-2">
                           {msg.recommendations.sourceTool === "search_restaurants" &&
                             msg.recommendations.restaurants?.flatMap((r) =>
-                              (r.matching_dishes ?? [])
+                              (r.sample_safe_dishes ?? r.matching_dishes ?? [])
                                 .slice(0, 2)
                                 .map((d) => (
                                   <DishCard

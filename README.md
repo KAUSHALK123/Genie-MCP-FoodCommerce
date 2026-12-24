@@ -163,10 +163,20 @@ Use the returned `token` as `Authorization: Bearer <token>` against the remote S
 
 ---
 
-## Evaluation Results
+## Evaluation Results (Verified — Phase 5)
 
-*Evaluation results are not yet available because application implementation has not started (Phase 0).*  
-Once Phase 5 completes, reproducible Layer A (deterministic safety) and Layer B (40-intent end-to-end agent) metrics will be published here honestly.
+Executed directly against isolated `TEST_DATABASE_URL`, Streamable HTTP `/mcp`, and live Groq (`openai/gpt-oss-120b` + mid-turn fallback `openai/gpt-oss-20b` / `qwen/qwen3.8-27b`) via `pnpm eval:all` (see [evals/README.md](evals/README.md), [evals/FAILURE_LOG.md](evals/FAILURE_LOG.md), and `production_audit/`):
+
+| Metric | Measured Result |
+|---|---:|
+| **Official Intents (`data/twiggy_genie_v1/intents.json`)** | `40 / 40` executed (`32` passed, `8` failed, `0` skipped) |
+| **Task Success Rate (Run 2)** | **`80.0%`** (`5/8` failures from Groq free-tier 8k TPM / 200k TPD throttling; `FAIL-01..05` fixed & covered in `security_audit_phase5.test.ts`) |
+| **Diet / Allergen / Budget / Unauthorized Order / Injection Violations** | **`0` / `0` / `0` / `0` / `0`** (`0.0%`) |
+| **Clarification / Confirmation Compliance** | **`100.0%`** / **`100.0%`** |
+| **Direct `/mcp` 13-Tool Verification (`eval:mcp`)** | **`13 / 13` passed** (`657 ms` avg latency) |
+| **Agent Average / P50 / P95 Latency** | `3,223 ms` / `3,294 ms` / `5,430 ms` |
+| **Average Tool Calls & Total Token Cost** | `0.95` calls/intent · `117,290` tokens (`$0.062885` est. total) |
+| **Layer A Unit + Integration + MCP + Security (`pnpm test`)** | **`44 / 44` passed** (`10` `@twiggy/shared` + `34` `@twiggy/server`) |
 
 ---
 

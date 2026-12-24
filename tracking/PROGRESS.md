@@ -14,9 +14,9 @@
 | Phase 1: Commerce Backend | Tue evening → Wed | `VERIFIED` (`commit 4651d1c`) |
 | Phase 2: Remote MCP Server (`/mcp`) | Wed | `VERIFIED` (`commit 2c89475`) |
 | Phase 3: Genie AI Agent (`/api/chat` + `/mcp` Client) | Thu | `VERIFIED` (`commit 1de3e5d`) |
-| Phase 4: Frontend & UX (`apps/web`) | Thu → Fri | `VERIFIED` (Next.js 16 + `4/4` Playwright E2E + live Groq browser checkout) |
-| Phase 5: Security Audit & Evals (`40` intents) | Fri | `NOT STARTED` |
-| Phase 6: Bonus Features (Optional) | Fri | `NOT STARTED` |
+| Phase 4: Frontend & UX (`apps/web`) | Thu → Fri | `VERIFIED` (`commit 508b5ee`, `4/4` Playwright E2E) |
+| Phase 5: Security Audit & Evals (`40` intents) | Fri | `VERIFIED (WITH QUOTA NOTE)` (`44/44` Vitest + `13/13` MCP + `32/40` official Run 2 w/ `0` safety violations + `BUG-P5-01..07` fixed) |
+| Phase 6: Bonus Features (Optional) | Fri | `IN PROGRESS` |
 | Phase 7: Deployment & Final Audit | Sat, Dec 26 | `NOT STARTED` |
 
 ---

@@ -23,7 +23,12 @@
     "test:server": "pnpm --filter @twiggy/server test",
     "test:e2e": "pnpm --filter @twiggy/web test:e2e",
     "smoke:phase1": "pnpm --filter @twiggy/server smoke:phase1",
-    "smoke:phase2": "pnpm --filter @twiggy/server smoke:phase2"
+    "smoke:phase2": "pnpm --filter @twiggy/server smoke:phase2",
+    "eval:mcp": "pnpm --filter @twiggy/server exec cross-env NODE_ENV=test tsx ../../evals/runners/run_mcp_audit.ts",
+    "eval:perf": "pnpm --filter @twiggy/server exec cross-env NODE_ENV=test tsx ../../evals/runners/run_perf_probe.ts",
+    "eval:official": "pnpm --filter @twiggy/server exec cross-env NODE_ENV=test tsx ../../evals/runners/run_official_eval.ts",
+    "eval:hidden": "pnpm --filter @twiggy/server exec cross-env NODE_ENV=test tsx ../../evals/runners/run_hidden_eval.ts",
+    "eval:all": "pnpm eval:mcp && pnpm eval:perf && pnpm eval:official && pnpm eval:hidden"
   },
   "devDependencies": {
     "@neon/config": "^1.19.0",

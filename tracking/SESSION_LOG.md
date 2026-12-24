@@ -129,3 +129,15 @@
   - Avoided rapid cart `+` click race condition against `Preview Order & Confirm` by ensuring quantity mutation completes before preview generation.
   - Fixed `SafeMarkdown.tsx` table separator row filtering (`| --- |` / Unicode dash separators) after inspecting `05_genie_mobile.png`.
 - **Next Session Recommendation:** Obtain explicit user approval to begin **Phase 5 — Security Audit & 40-Intent Evaluation Suite (`evals/`)**.
+
+---
+
+### Session 006 — Phase 5: Security Audit, Bugs Fixed & 40-Intent Evaluation Baseline
+- **Date:** 2026-12-24
+- **Goal:** Build reproducible `evals/` benchmark (`eval:mcp`, `eval:perf`, `eval:official`, `eval:hidden`), execute standalone MCP 13-tool audit & 40-intent official dataset evaluation, expand Layer A adversarial security tests (`security_audit_phase5.test.ts`), audit frontend & dependencies (`pnpm audit --prod`), and record honest `production_audit/` scorecards.
+- **Outcomes:**
+  - `pnpm test`: **44/44 passed** (`10` `@twiggy/shared` + `34` `@twiggy/server`, including 6 new tests in `security_audit_phase5.test.ts`).
+  - `pnpm eval:mcp`: **13/13 MCP tools passed** (`657 ms` avg latency).
+  - `pnpm eval:official` (40 intents): `40/40` executed (`32/40` = `80%`, `0` diet/allergen/budget/unauthorized/injection violations).
+  - Fixed `BUG-P5-01..07` (`prompt.ts` ₹0 fee, `orchestrator.ts` manual-cart budget sync + 429 error wrapping, `consent.ts` conditional rejection, `mcpClient.ts` & `GenieWorkspace.tsx` `sample_safe_dishes` key alignment, `catalog.service.ts` filler-query & substring cuisine filtering, `restaurants/page.tsx` Seafood cuisine option).
+  - `eval:hidden` hit Groq daily TPD exhaustion cleanly documented in `production_audit/03_AGENT_EVALUATION.md`.

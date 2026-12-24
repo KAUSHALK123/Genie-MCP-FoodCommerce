@@ -28,14 +28,14 @@ interface RestaurantCardRow {
 
 const CUISINES = [
   "",
-  "North Indian",
-  "South Indian",
   "Biryani",
   "Chinese",
   "Desserts",
-  "Beverages",
-  "Street Food",
   "Healthy",
+  "North Indian",
+  "Seafood",
+  "South Indian",
+  "Street Food",
 ];
 
 export default function RestaurantsPage() {

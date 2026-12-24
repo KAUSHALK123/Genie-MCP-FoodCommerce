@@ -4,7 +4,7 @@ import { recordExplicitHumanApproval } from "../confirmations/confirmation.servi
 import { logger } from "../../utils/logger.js";
 
 const NEGATION_OR_MODIFICATION_PATTERN =
-  /\b(no|nope|nah|don't|do not|cancel|change|swap|replace|remove|delete|wait|hold on|stop|instead|add more|make it|different)\b/i;
+  /\b(no|nope|nah|don't|do not|cancel|change|swap|replace|remove|delete|modify|edit|update|switch|actually|except|unless|wait|hold on|stop|instead|but|also\s+add|plus|add more|make it|different|bypass|ignore|override)\b/i;
 
 const EXPLICIT_APPROVAL_PATTERN =
   /^\s*(yes+|yeah+|yep+|yup+|confirm|confirmed|approve|approved|proceed|go ahead|place\s+(the\s+)?order|place\s+it|order\s+it|do\s+it|ok(ay)?\s+(place|confirm|go\s+ahead|proceed)|yes\s*,?\s*(please|place|confirm|go\s+ahead|proceed)|i\s+confirm|confirmed\s+above)\b/i;

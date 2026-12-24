@@ -162,6 +162,7 @@ export interface RecommendationDish {
   prepMinutes?: number;
   estimated_eta_minutes?: number;
   estimatedEtaMinutes?: number;
+  eta_minutes?: number;
   rating?: number;
   is_safe_for_user?: boolean;
   isSafeForUser?: boolean;
@@ -182,6 +183,7 @@ export interface RecommendationRestaurant {
   description_untrusted?: string;
   descriptionUntrusted?: string;
   matching_dishes?: RecommendationDish[];
+  sample_safe_dishes?: RecommendationDish[];
 }
 
 export interface OrderRecordView {

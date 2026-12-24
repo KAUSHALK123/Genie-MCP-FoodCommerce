@@ -197,8 +197,20 @@ function buildDishWhereFilter(params: {
   return dishWhere;
 }
 
+const GENERIC_NON_FOOD_QUERY_RE =
+  /^(?:light|mild|spicy|healthy|quick|fast|cheap|affordable|good|best|nice|tasty|vegetarian|veg|vegan|jain|eggetarian|non[- ]?veg|gluten[- ]?free|dairy[- ]?free|peanut[- ]?free|soy[- ]?free|egg[- ]?free|nut[- ]?free|breakfast|lunch|dinner|snacks?|food|meal|meals|dish|dishes|items?|options?|menu|restaurant|restaurants|\s)+$/i;
+
+function normalizeCatalogQuery(raw?: string): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  if (GENERIC_NON_FOOD_QUERY_RE.test(trimmed)) return undefined;
+  return trimmed;
+}
+
 export async function searchRestaurants(rawInput: unknown, userId?: string) {
-  const input = searchRestaurantsInputSchema.parse(rawInput);
+  const parsed = searchRestaurantsInputSchema.parse(rawInput);
+  const effectiveQuery = normalizeCatalogQuery(parsed.query);
+  const input = { ...parsed, query: effectiveQuery };
   const ctx = await resolveUserContext(userId, input.city, input.diet, input.allergens);
   const prisma = getPrisma();
 
@@ -214,7 +226,7 @@ export async function searchRestaurants(rawInput: unknown, userId?: string) {
 
   const restaurantWhere: Record<string, unknown> = {
     ...(ctx.city ? { city: ctx.city } : {}),
-    ...(input.cuisine ? { cuisine: { equals: input.cuisine, mode: "insensitive" } } : {}),
+    ...(input.cuisine ? { cuisine: { contains: input.cuisine, mode: "insensitive" } } : {}),
     ...(input.minRating !== undefined ? { rating: { gte: input.minRating } } : {}),
     ...(!input.includeClosed ? { isOpen: true } : {}),
   };

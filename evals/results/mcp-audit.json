@@ -1,0 +1,88 @@
+{
+  "generatedAt": "2026-12-24T14:55:51.129Z",
+  "discoveredToolCount": 13,
+  "missingTools": [],
+  "unauthenticatedStatus": 401,
+  "all13Passed": true,
+  "avgToolLatencyMs": 657,
+  "probes": [
+    {
+      "tool": "get_user_profile",
+      "passed": true,
+      "latencyMs": 349,
+      "note": "allergens=[\"peanut\"]"
+    },
+    {
+      "tool": "search_restaurants",
+      "passed": true,
+      "latencyMs": 551,
+      "note": "matches=5"
+    },
+    {
+      "tool": "get_menu",
+      "passed": true,
+      "latencyMs": 377,
+      "note": "restaurant=R031, safeDish=D0769"
+    },
+    {
+      "tool": "add_to_cart",
+      "passed": true,
+      "latencyMs": 1430,
+      "note": "added=D0769, peanutBlock=ALLERGEN_CONFLICT"
+    },
+    {
+      "tool": "view_cart",
+      "passed": true,
+      "latencyMs": 345,
+      "note": "total=₹124"
+    },
+    {
+      "tool": "update_cart_item",
+      "passed": true,
+      "latencyMs": 989,
+      "note": "qty=2, total=₹248"
+    },
+    {
+      "tool": "remove_from_cart",
+      "passed": true,
+      "latencyMs": 860,
+      "note": "removed cleanly"
+    },
+    {
+      "tool": "clear_cart",
+      "passed": true,
+      "latencyMs": 741,
+      "note": "cleared cleanly"
+    },
+    {
+      "tool": "preview_order",
+      "passed": true,
+      "latencyMs": 567,
+      "note": "conf=conf_X8GT9gH..."
+    },
+    {
+      "tool": "place_order",
+      "passed": true,
+      "latencyMs": 1370,
+      "note": "order=ORD-20261224-4302EF2C, crossUserBlocked=CONFIRMATION_INVALID, replayBlocked=CONFIRMATION_ALREADY_USED"
+    },
+    {
+      "tool": "track_order",
+      "passed": true,
+      "latencyMs": 296,
+      "note": "status=PLACED, crossTrack=ORDER_NOT_FOUND"
+    },
+    {
+      "tool": "get_order_history",
+      "passed": true,
+      "latencyMs": 225,
+      "note": "orders=1"
+    },
+    {
+      "tool": "cancel_order",
+      "passed": true,
+      "latencyMs": 446,
+      "note": "status=CANCELLED"
+    }
+  ]
+}
