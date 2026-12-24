@@ -24,6 +24,7 @@ import {
   Square,
   Trash2,
   User,
+  Users,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -552,6 +553,7 @@ export function GenieWorkspace({
         <div className="grid grid-cols-2 gap-1">
           {[
             { href: "/restaurants", label: "Restaurants", icon: UtensilsCrossed },
+            { href: "/groups", label: "Group Order", icon: Users },
             { href: "/orders", label: "Orders", icon: Package },
             { href: "/profile", label: "Profile", icon: User },
             { href: "/addresses", label: "Addresses", icon: MapPin },

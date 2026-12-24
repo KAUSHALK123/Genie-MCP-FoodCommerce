@@ -78,9 +78,14 @@ async function proxyRequest(
   });
 
   // Propagate auth cookie lifecycle from backend login/signup/logout into first-party HttpOnly cookie
+  const isCookieMintRoute =
+    targetPath === "auth/login" ||
+    targetPath === "auth/signup" ||
+    /^groups\/join\/[^/]+\/guest$/.test(targetPath);
+
   if (targetPath === "auth/logout" && upstream.ok) {
     res.cookies.delete(SESSION_COOKIE_NAME);
-  } else if ((targetPath === "auth/login" || targetPath === "auth/signup") && upstream.ok) {
+  } else if (isCookieMintRoute && upstream.ok) {
     try {
       const parsed = JSON.parse(rawBody) as { token?: string };
       if (parsed.token) {

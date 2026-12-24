@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Sparkles,
   User,
+  Users,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import { TwiggyLogo } from "./BrandMark";
 const NAV_LINKS = [
   { href: "/chat", label: "Ask Genie", icon: Sparkles },
   { href: "/restaurants", label: "Restaurants", icon: UtensilsCrossed },
+  { href: "/groups", label: "Group Order", icon: Users },
   { href: "/orders", label: "Orders", icon: Package },
   { href: "/profile", label: "Profile", icon: User },
   { href: "/addresses", label: "Addresses", icon: MapPin },
