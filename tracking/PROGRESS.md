@@ -1,8 +1,8 @@
 # Project Progress — Twiggy Genie
 
-**Current Phase:** Phase 4 — Premium Frontend & Full-Stack Integration (COMPLETE)  
-**Current Session:** Session 005 (2026-12-24)  
-**Overall Status:** `COMPLETE` for Phase 4; awaiting explicit user approval to begin **Phase 5 — Security Audit & 40-Intent Evaluations (`evals/`)**
+**Current Phase:** Phase 6 — Bonus Features & Competitive Advantage (COMPLETE)  
+**Current Session:** Session 007 (2026-12-24)  
+**Overall Status:** `COMPLETE` for Phases 0–6; awaiting explicit user approval to start **Phase 7 — Deployment & Final Verification**
 
 ---
 
@@ -15,31 +15,34 @@
 | Phase 2: Remote MCP Server (`/mcp`) | Wed | `VERIFIED` (`commit 2c89475`) |
 | Phase 3: Genie AI Agent (`/api/chat` + `/mcp` Client) | Thu | `VERIFIED` (`commit 1de3e5d`) |
 | Phase 4: Frontend & UX (`apps/web`) | Thu → Fri | `VERIFIED` (`commit 508b5ee`, `4/4` Playwright E2E) |
-| Phase 5: Security Audit & Evals (`40` intents) | Fri | `VERIFIED (WITH QUOTA NOTE)` (`44/44` Vitest + `13/13` MCP + `32/40` official Run 2 w/ `0` safety violations + `BUG-P5-01..07` fixed) |
-| Phase 6: Bonus Features (Optional) | Fri | `IN PROGRESS` |
+| Phase 5: Security Audit & Evals (`40` intents) | Fri | `VERIFIED (WITH QUOTA NOTE)` (`commit e077de2`, `44/44` Vitest + `13/13` MCP + `32/40` official w/ `0` safety violations + `BUG-P5-01..07` fixed) |
+| Phase 6: Bonus Features (Voice, Hinglish, Group, Context, Playground, Eval Filters) | Fri | `VERIFIED` (`commit f206a3d` + `b8e7b07` + final commit pending; `52/52` Vitest + `6/6` Playwright E2E) |
 | Phase 7: Deployment & Final Audit | Sat, Dec 26 | `NOT STARTED` |
 
 ---
 
-## Completed Tasks (Phase 4)
-- Designed & implemented user-approved **Warm Kitchen Editorial** interface (`#FAF7F2` ivory, `#1C1917` charcoal, `#E85D04` saffron orange, `Fraunces` + `Plus Jakarta Sans` + `JetBrains Mono`, liquid-glass surfaces, custom SVG `BrandMark`, local editorial category photography in `apps/web/public/images/`).
-- Built all 13+ functional Next.js 16 App Router pages (`/`, `/login`, `/signup`, `/onboarding`, `/chat`, `/chat/[id]`, `/restaurants`, `/restaurants/[id]`, `/cart`, `/orders`, `/orders/[id]`, `/profile`, `/addresses`, `/mcp-docs`) consuming real backend REST, SSE, and Streamable HTTP `/mcp`.
-- Implemented same-origin Next.js BFF cookie architecture (`ADR-012`: `/api/backend/[...path]`, `/api/demo-eval-login`, `/api/mcp-discover`) so `twiggy_session` stays strictly inside an `HttpOnly`, `SameSite=Lax` cookie without exposing bearer JWTs in browser `localStorage`.
-- Built 3-pane `GenieWorkspace` with chunk-safe SSE parser (`streamChatSse`), `SafeMarkdown`, interactive `DishCard` actions, expandable `ToolTracePanel`, live-synced `LiveCartPanel` with budget progress bar, and explicit 1-stage + `> ₹2,000` 2-stage HITL `OrderPreviewCard` controls.
-- Built real-time `EventSource` SSE order tracking stepper (`/orders/[id]`) with eligible `PLACED`/`ACCEPTED` cancellation, profile diet/allergen updates with cart incompatibility warnings, and live `/mcp-docs` discovery via `/api/mcp-discover`.
-- Added unified root startup script (`pnpm dev` via `concurrently`) and Windows `run.bat`, plus automated isolated E2E test harness (`apps/web/scripts/run-e2e.mjs`) running on `TEST_DATABASE_URL`.
-- Verified Playwright desktop (`1440px`) and mobile (`390px`) suites (`4/4` tests including live Groq multi-turn ordering) and visually audited 7 captured screenshots (`docs/screenshots/01..07_*.png`).
+## Completed Tasks (Phases 4–6)
+- **Phase 4 (`508b5ee`):** Designed & implemented **Warm Kitchen Editorial** Next.js 16 interface across 13+ routes with `twiggy_session` `HttpOnly` cookie BFF, 3-pane `GenieWorkspace`, SSE order tracking, and Playwright E2E (`01..07_*.png`).
+- **Phase 5 (`e077de2`):** Executed `13/13` MCP audit (`eval:mcp`), `40/40` official benchmark (`32/40` passed, `0` safety violations), fixed `BUG-P5-01..07` in `evals/FAILURE_LOG.md`, and completed `production_audit/` scorecards.
+- **Phase 6 (`f206a3d`, `b8e7b07`, + Context/Playground commit):**
+  - **Feature 1 & 2 (Voice & Hinglish):** Dual EN/HI dictation (`Web Speech API` + server-side `POST /api/voice/transcribe` Groq Whisper `whisper-large-v3-turbo`), editable non-auto-submit transcript review, sanitized `SpeechSynthesis` TTS, Devanagari numeral normalization, Hinglish budget/negation guardrails (`voice_hinglish.test.ts` `3/3` + live Groq Hinglish Turn 1 verified).
+  - **Feature 3 (Collaborative Group Ordering):** Added 5 Prisma tables + Neon dev/test migrations, expiring/rotatable invite links, isolated guest cookie sessions (`HttpOnly`), individual vs shared-dish safety validation, live SSE room sync (`/api/groups/:id/stream`), and host-only `> ₹2,000` 2-stage checkout (`groups.test.ts` `2/2` + 2-browser Playwright SSE test).
+  - **Feature 4 (Context Recommendations):** `GET /api/recommendations/context` (IST 5-slot cadence + cached Open-Meteo weather with offline fallback & strict safety precedence) + Genie welcome banner (`context_playground.test.ts` `3/3`).
+  - **Feature 5 & 6 (Interactive `/mcp` Playground & Eval Filters):** `/api/mcp-execute` (read-only default, opt-in mutations, zero `place_order` confirmation bypass), `/api/eval-report` failure log extraction, and `All/Passed/Failed/Skipped` filter pills on `/mcp-docs`.
 
 ## Verified Features
-- `FEAT-001` through `FEAT-018` (`VERIFIED`)
-- `FEAT-101` (Live SSE Order Tracking UI), `FEAT-102` (Persisted Conversation History Sidebar), `FEAT-103` (Order History), `FEAT-104` (Expandable Tool-Call Trace Drawer) (`VERIFIED`)
+- `FEAT-001` through `FEAT-020` (`VERIFIED`)
+- `FEAT-101` through `FEAT-104` (`VERIFIED`)
+- `FEAT-203` through `FEAT-207` + `FEAT-301` & `FEAT-302` (`VERIFIED`)
 
 ## Unverified / Remaining Features
-- `FEAT-019` (Dedicated Layer A adversarial security suite), `FEAT-020` (40-intent Layer B benchmark), `FEAT-021` (Cloud deployment), Phase 6 bonuses (Phases 5–7).
-- Note: Google Gemini live execution remains unverified until `GEMINI_API_KEY` is populated (`KI-012`).
+- `FEAT-021` (Public Cloud Deployment & External Live Smoke Audit — **Phase 7**).
+- Note: Physical microphone audio capture (`getUserMedia`) and `live-groq-chat.spec.ts` re-run under Phase 6 await reset of Groq daily `200,000` TPD quota (`KI-015`). Google Gemini live execution remains unverified until `GEMINI_API_KEY` is populated (`KI-012`).
 
 ## Test Summary
-- Verified via clean final post-edit run (`@twiggy/shared`, `@twiggy/server`, `@twiggy/web` Playwright E2E `4/4`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`). Exact observed counts recorded in Session 005 verification output.
+- `pnpm test` (`@twiggy/shared` `10/10` + `@twiggy/server` `42/42` across `10` test files = **`52/52` passed**).
+- `pnpm --filter @twiggy/web exec node scripts/run-e2e.mjs tests/e2e/phase6-bonuses.spec.ts tests/e2e/commerce-and-ui.spec.ts`: **`6/6` passed** (`59.4s`, captured `08_group_ordering.png`, `09_mcp_playground_evals.png`, `10_voice_context_chat.png`).
+- `pnpm build` & `pnpm typecheck` & `pnpm format`: **`0` errors**.
 
 ## Next Recommended Action
-1. Review Phase 4 completion report & screenshots (`docs/screenshots/01..07_*.png`) and explicitly approve starting **Phase 5 — Security Audit & 40-Intent Evaluations**.
+1. Review Phase 6 completion report & screenshots (`docs/screenshots/08..10_*.png`) and explicitly approve starting **Phase 7 — Cloud Deployment & Final Production Verification**.

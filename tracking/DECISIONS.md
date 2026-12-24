@@ -109,3 +109,25 @@
 - **Selected Approach:** Generate and commit lightweight local category photography (`apps/web/public/images/{hero-spread,cat-biryani,cat-south-indian,cat-dessert}.jpg`) mapped deterministically by cuisine in `apps/web/src/lib/cuisineMedia.ts`, paired with honest UI copy framing imagery as illustrative editorial category photography rather than authentic restaurant photos.
 - **Reasoning:** Guarantees zero broken `<img>` tags in offline/sandboxed Playwright CI, preserves fast local load times, and upholds truthfulness rules (never claiming stock art is an actual restaurant's kitchen photo).
 - **Approval Status:** Implemented & Verified in Phase 4.
+
+
+---
+
+### ADR-014: Dual Web Speech + Server-Side Groq Whisper STT with Mandatory Editable Review
+- **Context:** Browser voice input needed to support Hinglish/English without exposing `GROQ_API_KEY` in React or trusting noisy speech transcripts with automatic checkout.
+- **Selected Approach:** Primary zero-cost browser `SpeechRecognition` (`en-IN`/`hi-IN`) with `MediaRecorder` fallback posting raw binary audio (`4 MB` / `35s` limit, strict MIME allowlist, zero disk/DB storage) to authenticated `POST /api/voice/transcribe` (Groq `whisper-large-v3-turbo`). All transcripts land in the editable composer textarea cleanly without auto-submission, and `SpeechSynthesis` TTS runs through `sanitizeTextForSpeech()`.
+- **Approval Status:** Implemented & Verified in Phase 6 (`f206a3d`, `voice_hinglish.test.ts` `3/3`).
+
+---
+
+### ADR-015: Collaborative Group Ordering via Isolated Guest Cookies, SSE Sync & Existing `Order` Core
+- **Context:** Friends joining a group food order need independent diet/allergen safety rules without sharing the host's JWT or duplicating Twiggy's order simulator.
+- **Selected Approach:** `POST /api/groups/join/:token/guest` creates an isolated ephemeral `User` + `GroupMember` (`PARTICIPANT`) and sets its own `HttpOnly` `twiggy_session` cookie through the Next.js BFF. Personal items enforce the owner's safety profile while `isShared` items check *all* group members; SSE (`GET /api/groups/:id/stream`) notifies clients to refresh authoritative PostgreSQL state; host-only atomic checkout converts `GroupCartItem`s into a standard `Order` (`ORD-*`) enforcing single-use confirmation and `> ₹2,000` 2-stage approval.
+- **Approval Status:** Implemented & Verified in Phase 6 (`b8e7b07`, `groups.test.ts` `2/2`, 2-browser Playwright SSE E2E).
+
+---
+
+### ADR-016: Cached Open-Meteo Context Heuristic Bounded Strictly Under Safety Guardrails
+- **Context:** Time-of-day and live weather hints improve food discovery without breaking offline runs or relaxing dietary/allergen safety.
+- **Selected Approach:** `GET /api/recommendations/context` classifies 5 `Asia/Kolkata` meal slots and queries free `api.open-meteo.com` (3s timeout, 15-min per-city cache, `{ status: "unavailable" }` fallback without fabricating weather). Dish suggestions always execute `searchDishes(..., userId)` so stored diet, declared allergens, open restaurants, and budgets take strict precedence.
+- **Approval Status:** Implemented & Verified in Phase 6 (`context_playground.test.ts` `3/3`).

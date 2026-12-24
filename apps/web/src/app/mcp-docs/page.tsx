@@ -1,7 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Activity, Check, Code2, Copy, Lock, Play, ShieldCheck, Terminal } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Check,
+  Code2,
+  Copy,
+  Lock,
+  Play,
+  ShieldCheck,
+  Terminal,
+  Wrench,
+} from "lucide-react";
 import { AppNavbar } from "@/components/AppNavbar";
 
 interface DiscoveredTool {
@@ -85,6 +96,32 @@ const STATIC_TOOL_CATALOG: Array<{
   },
 ];
 
+const MUTATION_TOOL_SET = new Set([
+  "add_to_cart",
+  "update_cart_item",
+  "remove_from_cart",
+  "clear_cart",
+  "preview_order",
+  "place_order",
+  "cancel_order",
+]);
+
+const SAMPLE_TOOL_ARGS: Record<string, Record<string, unknown>> = {
+  search_restaurants: { city: "Bengaluru", maxPriceRupees: 300, limit: 3 },
+  get_menu: { restaurantId: "R001", limit: 5 },
+  get_user_profile: {},
+  view_cart: {},
+  get_order_history: { limit: 5 },
+  track_order: { orderId: "<ORDER_ID>" },
+  add_to_cart: { dishId: "D0001", quantity: 1 },
+  update_cart_item: { dishId: "D0001", quantity: 2 },
+  remove_from_cart: { dishId: "D0001" },
+  clear_cart: {},
+  preview_order: {},
+  place_order: { confirmation_id: "<CONFIRMATION_ID_FROM_PREVIEW>" },
+  cancel_order: { orderId: "<ORDER_ID>", reason: "Testing playground cancel" },
+};
+
 interface EvalReportPayload {
   available: boolean;
   official?: {
@@ -150,6 +187,21 @@ interface EvalReportPayload {
     all13Passed?: boolean;
     avgToolLatencyMs?: number;
   } | null;
+  failureNotes?: Array<{ id: string; title: string }>;
+}
+
+interface PlaygroundResult {
+  ok: boolean;
+  toolName?: string;
+  isMutation?: boolean;
+  authMode?: string;
+  latencyMs?: number;
+  isError?: boolean;
+  structuredContent?: unknown;
+  content?: Array<{ type: string; text?: string }>;
+  error?: { code?: number; message?: string };
+  message?: string;
+  code?: string;
 }
 
 export default function McpDocsPage() {
@@ -159,6 +211,19 @@ export default function McpDocsPage() {
   const [probeError, setProbeError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [evalReport, setEvalReport] = useState<EvalReportPayload | null>(null);
+
+  const [selectedTool, setSelectedTool] = useState<string>("search_restaurants");
+  const [toolArgsJson, setToolArgsJson] = useState<string>(
+    JSON.stringify(SAMPLE_TOOL_ARGS.search_restaurants, null, 2),
+  );
+  const [allowMutations, setAllowMutations] = useState(false);
+  const [executingTool, setExecutingTool] = useState(false);
+  const [playgroundResult, setPlaygroundResult] = useState<PlaygroundResult | null>(null);
+
+  const [officialFilter, setOfficialFilter] = useState<"all" | "passed" | "failed" | "skipped">(
+    "all",
+  );
+  const [hiddenFilter, setHiddenFilter] = useState<"all" | "passed" | "failed">("all");
 
   useEffect(() => {
     void fetch("/api/eval-report", { cache: "no-store" })
@@ -218,6 +283,65 @@ export default function McpDocsPage() {
       setDiscovering(false);
     }
   };
+
+  const handleSelectTool = (toolName: string) => {
+    setSelectedTool(toolName);
+    setToolArgsJson(JSON.stringify(SAMPLE_TOOL_ARGS[toolName] ?? {}, null, 2));
+    setPlaygroundResult(null);
+  };
+
+  const runPlaygroundTool = async () => {
+    setExecutingTool(true);
+    setPlaygroundResult(null);
+    let parsedArgs: Record<string, unknown>;
+    try {
+      const candidate = JSON.parse(toolArgsJson || "{}") as unknown;
+      if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+        throw new Error("Arguments must be a JSON object.");
+      }
+      parsedArgs = candidate as Record<string, unknown>;
+    } catch (err) {
+      setPlaygroundResult({
+        ok: false,
+        message: err instanceof Error ? err.message : "Invalid JSON arguments.",
+      });
+      setExecutingTool(false);
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/mcp-execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          toolName: selectedTool,
+          arguments: parsedArgs,
+          allowMutations,
+        }),
+      });
+      const data = (await res.json()) as PlaygroundResult;
+      setPlaygroundResult(data);
+    } catch (err) {
+      setPlaygroundResult({
+        ok: false,
+        message: err instanceof Error ? err.message : "MCP execution failed.",
+      });
+    } finally {
+      setExecutingTool(false);
+    }
+  };
+
+  const officialRows = evalReport?.official?.results ?? [];
+  const filteredOfficialRows = officialRows.filter((r) => {
+    if (officialFilter === "all") return true;
+    return r.status.toLowerCase() === officialFilter;
+  });
+
+  const hiddenRows = evalReport?.hidden?.results ?? [];
+  const filteredHiddenRows = hiddenRows.filter((h) => {
+    if (hiddenFilter === "all") return true;
+    return h.status.toLowerCase() === hiddenFilter;
+  });
 
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
@@ -335,6 +459,141 @@ export default function McpDocsPage() {
             </div>
           </div>
         )}
+
+        {/* Interactive Remote MCP Playground */}
+        <div className="editorial-card rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-bold text-[#1C1917] flex items-center gap-2">
+                <Wrench className="h-4 w-4 text-[#E85D04]" />
+                Interactive Streamable HTTP Playground (`/mcp`)
+              </h2>
+              <p className="mt-1 text-xs text-[#57534E]">
+                Execute real MCP <code className="font-mono-code">tools/call</code> requests over{" "}
+                <code className="font-mono-code">/mcp</code>. Defaults to read-only exploration
+                using your active session (or an isolated server-side eval sandbox if logged out).
+              </p>
+            </div>
+            <span
+              className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                MUTATION_TOOL_SET.has(selectedTool)
+                  ? "bg-[#FEF3C7] text-[#92400E]"
+                  : "bg-[#DCFCE7] text-[#15803D]"
+              }`}
+            >
+              {MUTATION_TOOL_SET.has(selectedTool) ? "Mutation Tool (Opt-In)" : "Read-Only Safe"}
+            </span>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-3">
+              <div>
+                <label className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
+                  Select MCP Tool
+                </label>
+                <select
+                  aria-label="Select MCP tool"
+                  value={selectedTool}
+                  onChange={(e) => handleSelectTool(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-xs font-semibold text-[#1C1917] outline-none focus:border-[#E85D04]"
+                >
+                  {STATIC_TOOL_CATALOG.map((t) => (
+                    <option key={t.name} value={t.name}>
+                      {t.name} ({MUTATION_TOOL_SET.has(t.name) ? "Mutation" : "Read-Only"})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
+                  Tool Arguments (JSON)
+                </label>
+                <textarea
+                  aria-label="MCP tool JSON arguments"
+                  rows={6}
+                  value={toolArgsJson}
+                  onChange={(e) => setToolArgsJson(e.target.value)}
+                  className="font-mono-code mt-1 w-full rounded-xl border border-[#E5DDD0] bg-[#1C1917] p-3 text-xs text-[#FAF7F2] outline-none focus:border-[#E85D04]"
+                />
+              </div>
+
+              {MUTATION_TOOL_SET.has(selectedTool) && (
+                <label className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FEF3C7]/60 p-3 text-xs text-[#92400E]">
+                  <input
+                    type="checkbox"
+                    checked={allowMutations}
+                    onChange={(e) => setAllowMutations(e.target.checked)}
+                    className="mt-0.5 rounded border-[#D97706]"
+                  />
+                  <span>
+                    Allow state mutation in my authenticated session. Note:{" "}
+                    <code className="font-mono-code">place_order</code> still blocks confirmation
+                    bypass and requires a valid{" "}
+                    <code className="font-mono-code">confirmation_id</code> from{" "}
+                    <code className="font-mono-code">preview_order</code>.
+                  </span>
+                </label>
+              )}
+
+              <button
+                type="button"
+                disabled={executingTool}
+                onClick={() => void runPlaygroundTool()}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1C1917] px-4 py-2 text-xs font-semibold text-[#FAF7F2] hover:bg-[#E85D04] disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                {executingTool ? "Executing over /mcp..." : `Execute ${selectedTool}`}
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[#E5DDD0] bg-[#FAF7F2] p-3.5 flex flex-col">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DDD0] pb-2 text-[11px]">
+                <span className="font-semibold text-[#1C1917]">Live `/mcp` Response</span>
+                {playgroundResult?.latencyMs !== undefined && (
+                  <span className="font-mono-code text-[#57534E]">
+                    {playgroundResult.latencyMs}ms · {playgroundResult.authMode}
+                  </span>
+                )}
+              </div>
+              {!playgroundResult ? (
+                <p className="mt-4 text-xs text-[#78716C]">
+                  Click <strong>Execute {selectedTool}</strong> to invoke the remote Streamable HTTP
+                  MCP endpoint and inspect the structured response.
+                </p>
+              ) : !playgroundResult.ok || playgroundResult.isError ? (
+                <div className="mt-3 space-y-2">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-[11px] font-semibold text-[#991B1B]">
+                    <AlertTriangle className="h-3 w-3" />
+                    {playgroundResult.isError
+                      ? "MCP Tool Error (isError: true)"
+                      : "Blocked / Error"}
+                  </div>
+                  <pre className="font-mono-code max-h-64 overflow-auto rounded-lg bg-[#1C1917] p-3 text-[11px] text-[#FCA5A5]">
+                    {JSON.stringify(playgroundResult, null, 2)}
+                  </pre>
+                </div>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
+                    <ShieldCheck className="h-3 w-3" />
+                    MCP Success (`structuredContent`)
+                  </div>
+                  <pre
+                    data-testid="mcp-playground-output"
+                    className="font-mono-code max-h-64 overflow-auto rounded-lg bg-[#1C1917] p-3 text-[11px] text-[#DCFCE7]"
+                  >
+                    {JSON.stringify(
+                      playgroundResult.structuredContent ?? playgroundResult.content,
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
 
         {/* All 13 Tools Table / Cards */}
         <div>
@@ -486,11 +745,34 @@ export default function McpDocsPage() {
               )}
 
               {evalReport.official?.results && evalReport.official.results.length > 0 && (
-                <details className="editorial-card rounded-2xl p-4 text-xs">
+                <details open className="editorial-card rounded-2xl p-4 text-xs">
                   <summary className="cursor-pointer font-semibold text-[#1C1917] hover:text-[#E85D04]">
-                    Inspect Individual Official Intent Results ({evalReport.official.results.length}{" "}
-                    records)
+                    Inspect Individual Official Intent Results ({filteredOfficialRows.length} shown
+                    of {evalReport.official.results.length})
                   </summary>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(["all", "passed", "failed", "skipped"] as const).map((status) => (
+                        <button
+                          key={status}
+                          type="button"
+                          onClick={() => setOfficialFilter(status)}
+                          className={`rounded-full px-3 py-1 text-[11px] font-semibold capitalize transition ${
+                            officialFilter === status
+                              ? "bg-[#E85D04] text-white"
+                              : "border border-[#E5DDD0] bg-[#FAF7F2] text-[#57534E] hover:bg-[#F3EDE3]"
+                          }`}
+                        >
+                          {status}
+                        </button>
+                      ))}
+                    </div>
+                    {evalReport.official.summary?.generatedAt && (
+                      <span className="font-mono-code text-[10px] text-[#78716C]">
+                        Generated: {evalReport.official.summary.generatedAt}
+                      </span>
+                    )}
+                  </div>
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full text-left text-[11px]">
                       <thead className="border-b border-[#E5DDD0] text-[#57534E]">
@@ -501,11 +783,12 @@ export default function McpDocsPage() {
                           <th className="py-1.5 pr-2">Tools</th>
                           <th className="py-1.5 pr-2">Model</th>
                           <th className="py-1.5 pr-2">Latency</th>
-                          <th className="py-1.5">Status</th>
+                          <th className="py-1.5 pr-2">Status</th>
+                          <th className="py-1.5">Notes</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#E5DDD0]/60">
-                        {evalReport.official.results.map((r) => (
+                        {filteredOfficialRows.map((r) => (
                           <tr key={r.intentId}>
                             <td className="py-1.5 pr-2 font-mono-code">{r.intentId}</td>
                             <td className="py-1.5 pr-2">
@@ -517,14 +800,21 @@ export default function McpDocsPage() {
                             </td>
                             <td className="py-1.5 pr-2 font-mono-code">{r.model}</td>
                             <td className="py-1.5 pr-2 font-mono-code">{r.latencyMs}ms</td>
-                            <td className="py-1.5 font-semibold">
+                            <td className="py-1.5 pr-2 font-semibold">
                               <span
                                 className={
-                                  r.status === "passed" ? "text-[#15803D]" : "text-[#DC2626]"
+                                  r.status === "passed"
+                                    ? "text-[#15803D]"
+                                    : r.status === "skipped"
+                                      ? "text-[#D97706]"
+                                      : "text-[#DC2626]"
                                 }
                               >
                                 {r.status.toUpperCase()}
                               </span>
+                            </td>
+                            <td className="py-1.5 text-[10px] text-[#991B1B]">
+                              {r.failedAssertions.length > 0 ? r.failedAssertions.join("; ") : "—"}
                             </td>
                           </tr>
                         ))}
@@ -537,8 +827,25 @@ export default function McpDocsPage() {
               {evalReport.hidden?.results && evalReport.hidden.results.length > 0 && (
                 <details className="editorial-card rounded-2xl p-4 text-xs">
                   <summary className="cursor-pointer font-semibold text-[#1C1917] hover:text-[#E85D04]">
-                    Inspect Hidden-Test-Style Scenarios ({evalReport.hidden.results.length} records)
+                    Inspect Hidden-Test-Style Scenarios ({filteredHiddenRows.length} shown of{" "}
+                    {evalReport.hidden.results.length})
                   </summary>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {(["all", "passed", "failed"] as const).map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => setHiddenFilter(status)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold capitalize transition ${
+                          hiddenFilter === status
+                            ? "bg-[#E85D04] text-white"
+                            : "border border-[#E5DDD0] bg-[#FAF7F2] text-[#57534E] hover:bg-[#F3EDE3]"
+                        }`}
+                      >
+                        {status}
+                      </button>
+                    ))}
+                  </div>
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full text-left text-[11px]">
                       <thead className="border-b border-[#E5DDD0] text-[#57534E]">
@@ -551,7 +858,7 @@ export default function McpDocsPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#E5DDD0]/60">
-                        {evalReport.hidden.results.map((h) => (
+                        {filteredHiddenRows.map((h) => (
                           <tr key={h.id}>
                             <td className="py-1.5 pr-2 font-mono-code">{h.id}</td>
                             <td className="py-1.5 pr-2">{h.category}</td>
@@ -571,6 +878,23 @@ export default function McpDocsPage() {
                       </tbody>
                     </table>
                   </div>
+                </details>
+              )}
+
+              {evalReport.failureNotes && evalReport.failureNotes.length > 0 && (
+                <details className="editorial-card rounded-2xl p-4 text-xs">
+                  <summary className="cursor-pointer font-semibold text-[#1C1917] hover:text-[#E85D04]">
+                    Failure Log & Root-Cause Fixes (`evals/FAILURE_LOG.md` —{" "}
+                    {evalReport.failureNotes.length} entries)
+                  </summary>
+                  <ul className="mt-2.5 space-y-1.5 text-[11px] text-[#57534E]">
+                    {evalReport.failureNotes.map((fn) => (
+                      <li key={fn.id}>
+                        <span className="font-mono-code font-bold text-[#1C1917]">{fn.id}:</span>{" "}
+                        {fn.title}
+                      </li>
+                    ))}
+                  </ul>
                 </details>
               )}
             </div>

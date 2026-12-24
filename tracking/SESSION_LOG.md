@@ -141,3 +141,19 @@
   - `pnpm eval:official` (40 intents): `40/40` executed (`32/40` = `80%`, `0` diet/allergen/budget/unauthorized/injection violations).
   - Fixed `BUG-P5-01..07` (`prompt.ts` ₹0 fee, `orchestrator.ts` manual-cart budget sync + 429 error wrapping, `consent.ts` conditional rejection, `mcpClient.ts` & `GenieWorkspace.tsx` `sample_safe_dishes` key alignment, `catalog.service.ts` filler-query & substring cuisine filtering, `restaurants/page.tsx` Seafood cuisine option).
   - `eval:hidden` hit Groq daily TPD exhaustion cleanly documented in `production_audit/03_AGENT_EVALUATION.md`.
+
+
+---
+
+### Session 007 — Phase 6: Bonus Features & Competitive Advantage
+- **Date:** 2026-12-24
+- **Goal:** Implement optional competitive bonus capabilities (Voice STT/TTS, Hinglish NLU & safety, Collaborative Group Ordering with live SSE & host-only atomic checkout, Time + Open-Meteo Context Recommendations, Interactive `/mcp-docs` Playground & Filtered Evaluation Dashboard) while preserving core safety, warm editorial UX, and 100% honest reporting.
+- **Files Created / Modified:**
+  - **Voice & Hinglish (`f206a3d`):** `apps/server/src/modules/voice/voice.routes.ts`, `apps/server/src/modules/agent/{prompt,consent,orchestrator}.ts`, `apps/web/src/components/{VoiceControls,GenieWorkspace}.tsx`, `apps/server/tests/{voice_hinglish.test.ts,live.hinglish.ts}`.
+  - **Group Ordering (`b8e7b07`):** `packages/shared/src/errors/codes.ts`, `apps/server/prisma/{schema.prisma,migrations/20261224163400_phase6_group_ordering/migration.sql}`, `apps/server/src/modules/groups/{groupEvents.ts,group.service.ts,group.routes.ts}`, `apps/web/src/app/groups/{page.tsx,[id]/page.tsx,join/[token]/page.tsx}`, `apps/web/src/app/api/backend/[...path]/route.ts`, `apps/web/src/components/AppNavbar.tsx`, `apps/server/tests/groups.test.ts`.
+  - **Context, Interactive MCP Playground, Eval Filters & Tests (Final Phase 6 Commit):** `apps/server/src/modules/context/{context.service.ts,context.routes.ts}`, `apps/server/src/app.ts`, `apps/web/src/app/api/{mcp-execute/route.ts,eval-report/route.ts}`, `apps/web/src/app/mcp-docs/page.tsx`, `apps/web/scripts/run-e2e.mjs`, `apps/server/tests/context_playground.test.ts`, `apps/web/tests/e2e/phase6-bonuses.spec.ts`, `docs/screenshots/08..10_*.png`, PRDs, `README.md`, `ARCHITECTURE.md`, and `tracking/*`.
+- **Verification Results:**
+  - `pnpm build` (`shared`, `server`, `web`) & `pnpm typecheck` & `pnpm format`: `0` errors.
+  - `pnpm test`: **`52/52` passed** (`10/10` `@twiggy/shared` + `42/42` `@twiggy/server` across 10 files).
+  - Playwright E2E (`commerce-and-ui.spec.ts` + `phase6-bonuses.spec.ts`): **`6/6` passed (`59.4s`)** against isolated `:4010` / `:3010` / `TEST_DATABASE_URL`, including 2-browser SSE Group Ordering sync & real Order creation, `/mcp-docs` live tool execution, and IST/Open-Meteo context banner.
+- **Next Session Recommendation:** Obtain explicit user approval to begin **Phase 7 — Production Cloud Deployment (Vercel + Railway/Render + Neon) & External Smoke Verification**.

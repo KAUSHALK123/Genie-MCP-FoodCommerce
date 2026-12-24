@@ -88,3 +88,11 @@
 ### KI-014: Dataset Dish Images Use Local Illustrative Category Photography (`ADR-013`)
 - **Severity:** Informational
 - **Observation:** `twiggy_genie_v1` provides zero dish/restaurant image URLs. Rather than breaking offline builds with external hotlinks or claiming stock photos are real kitchens, `apps/web/public/images/` ships 4 curated category photos explicitly labeled as illustrative editorial photography.
+
+
+---
+
+### KI-015: Groq Free-Tier 200k Daily TPD Exhaustion Under Heavy Evaluation Sweeps & Headless Speech Mock Boundaries
+- **Severity:** Low–Medium (Operational / Free-Tier Quota)
+- **Observation:** Heavy Phase 5 40-intent and hidden sweeps exhausted Groq free-tier daily TPD (`200,000` TPD) across fallback models, causing live Hinglish Turn 2 (`live.hinglish.ts`) to cleanly surface `429 RATE_LIMITED`. Additionally, headless Playwright Chromium CI lacks physical microphone hardware, so Voice UI dictation E2E uses mocked `window.SpeechRecognition` while backend audio validation runs in Vitest (`voice_hinglish.test.ts`).
+- **Resolution / Mitigation:** Keep deterministic automated & Playwright bonus suites (`phase6-bonuses.spec.ts`) independent of Groq daily quota; pace live evaluation sweeps cleanly or use fresh daily quota / `GEMINI_API_KEY` during Phase 7 final live smoke checks.

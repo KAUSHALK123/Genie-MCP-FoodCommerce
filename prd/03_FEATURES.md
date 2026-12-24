@@ -26,8 +26,8 @@ Status legend: `NOT STARTED` | `IN PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 | `FEAT-016` | Streaming Chat & Tool Trace API | `REQ-M4-09` | Phase 3 | `FEAT-015` | Streams deltas, tool calls, tool results, recommendations, preview, and cart state events | `VERIFIED` |
 | `FEAT-017` | Next.js Web App (Auth, Browse, Profile, Orders) | `REQ-M1`, `REQ-M2` | Phase 4 | `FEAT-003..012` | Responsive pages for auth, onboarding, restaurants, menus, cart, profile, addresses, history, tracking, MCP docs | `VERIFIED` |
 | `FEAT-018` | Genie Workspace UI (Chat, Trace, Live Cart) | `REQ-M4-09` | Phase 4 | `FEAT-016`, `FEAT-017` | 3-pane layout with streaming chat, food cards, trace, preview & 2-stage confirm buttons | `VERIFIED` |
-| `FEAT-019` | Security & Deterministic Eval Suite (Layer A) | `REQ-M5`, `REQ-M6` | Phase 5 | `FEAT-014` | Automated tests for all guardrails, IDOR, replay, concurrency, injections | `NOT STARTED` |
-| `FEAT-020` | End-to-End Agent Eval Runner (Layer B, 40 intents) | `REQ-M6-03..05` | Phase 5 | `FEAT-015` | Runs ≥25 (target 40) `intents.json` cases; emits real metrics & failure logs | `NOT STARTED` |
+| `FEAT-019` | Security & Deterministic Eval Suite (Layer A) | `REQ-M5`, `REQ-M6` | Phase 5 | `FEAT-014` | Automated tests for all guardrails, IDOR, replay, concurrency, injections | `VERIFIED` |
+| `FEAT-020` | End-to-End Agent Eval Runner (Layer B, 40 intents) | `REQ-M6-03..05` | Phase 5 | `FEAT-015` | Runs ≥25 (`40/40` executed) `intents.json` cases; emits real metrics & failure logs | `VERIFIED` |
 | `FEAT-021` | Public Cloud Deployment & Smoke Audit | Rubric: Eng | Phase 7 | All P0 | Live Vercel + Railway/Render + Neon; public `/api/eval/token` & `/mcp` verified | `NOT STARTED` |
 
 ---
@@ -49,11 +49,11 @@ Status legend: `NOT STARTED` | `IN PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 |---|---|---|---|---|
 | `FEAT-201` | Preference Memory from Past Orders | 1 | Surface favorite cuisines/spice level as soft defaults (never override safety) | `NOT STARTED` |
 | `FEAT-202` | Live Tracking Map/Timeline Polish | 2 | Animated progress bar & countdown ETA | `NOT STARTED` |
-| `FEAT-203` | Hinglish Natural-Language Support | 3 | Understands mixed Hindi-English phrases (*"teekha veg khana 300 ke andar"*) | `NOT STARTED` |
-| `FEAT-204` | Voice Input & Output | 4 | Web Speech API / Whisper dictation + optional TTS toggle | `NOT STARTED` |
-| `FEAT-205` | Time-of-Day Smart Suggestions | 5 | Breakfast/lunch/dinner/late-night contextual prompts | `NOT STARTED` |
-| `FEAT-206` | Group Ordering via Shared Cart Link | 6 | Shareable token link allowing collaborators to propose items under host diet/budget | `NOT STARTED` |
-| `FEAT-207` | Weather-Based Recommendations | 7 | Mock/Open-Meteo weather-aware comfort food suggestions | `NOT STARTED` |
+| `FEAT-203` | Hinglish Natural-Language Support | 3 | Understands mixed Hindi-English phrases (*"teekha veg khana 300 ke andar"*) & safety negation | `VERIFIED` |
+| `FEAT-204` | Voice Input & Output | 4 | Web Speech API / Groq Whisper dictation (`POST /api/voice/transcribe`) + sanitized TTS | `VERIFIED` |
+| `FEAT-205` | Time-of-Day Smart Suggestions | 5 | `Asia/Kolkata` 5-slot breakfast/lunch/snacks/dinner/late-night prompts & picks | `VERIFIED` |
+| `FEAT-206` | Group Ordering via Shared Cart Link | 6 | Expiring invite link, isolated guest cookies, SSE sync, per-member/shared safety & host checkout | `VERIFIED` |
+| `FEAT-207` | Weather-Based Recommendations | 7 | Cached Open-Meteo integration (`GET /api/recommendations/context`) with offline fallback | `VERIFIED` |
 
 ---
 
@@ -61,6 +61,6 @@ Status legend: `NOT STARTED` | `IN PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 
 | Feature ID | Feature Name | Acceptance Criteria Summary | Status |
 |---|---|---|---|
-| `FEAT-301` | Interactive MCP Developer Playground | Built-in web UI panel to test `/mcp` tools directly with user's token | `NOT STARTED` |
-| `FEAT-302` | Evaluation & Guardrail Audit Dashboard | Visual display of Layer A/B metrics and blocked injection attempts | `NOT STARTED` |
+| `FEAT-301` | Interactive MCP Developer Playground | `/mcp-docs` calls `/api/mcp-execute` against real `/mcp` with read-only default & confirmation guard | `VERIFIED` |
+| `FEAT-302` | Evaluation & Guardrail Audit Dashboard | Live filtered dashboard (`All/Passed/Failed/Skipped`) + failure log from `evals/results/*.json` | `VERIFIED` |
 | `FEAT-303` | "Why This Matches" Dish Badges | Deterministic pill tags (`Veg ✓`, `Peanut-Free ✓`, `24 min ETA ✓`, `₹228 ≤ ₹300 ✓`) | `NOT STARTED` |

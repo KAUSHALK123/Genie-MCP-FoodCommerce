@@ -856,3 +856,111 @@ sequenceDiagram
 1. Double-click `run.bat` (or run `pnpm dev`), click **Try Evaluator Demo**, open DevTools → Application → Cookies, and verify `twiggy_session` has `HttpOnly` checked while `localStorage` stays completely empty.
 2. Open `/chat`, send *"Find something vegetarian and spicy under ₹300"*, and inspect the expandable **Tool Trace** pills to verify the exact `/mcp` arguments, duration in ms, and sanitized result JSON.
 3. Run `pnpm test:e2e` and watch `apps/web/scripts/run-e2e.mjs` boot isolated Express (`:4010`), Next.js (`:3010`), Chromium desktop/mobile tests, and real Groq chat checkout against Neon's `test` branch.
+
+
+---
+
+## Phase 5 & Phase 6 Deep-Dive: Production Evaluations, Voice, Hinglish, Group Ordering, Weather Context & MCP Playground
+
+### 1. Why Add Bonus Features Only *After* Layer A/B Evaluations & Core Guardrails Pass?
+Hackathon scoring awards **100 base points** for Auth, Commerce, MCP, Agent, Guardrails, Evals, and Engineering, plus **up to 30 bonus points** for capabilities like Voice, Hinglish, Group Ordering, and Context-Aware recommendations. Building bonus features before locking down allergen normalization (`peanuts → peanut`), confirmation atomicity, and `evals/` coverage would risk losing base points. Separating Phase 5 (security & 40-intent benchmark) from Phase 6 guarantees every bonus channel runs on top of hardened core guardrails.
+
+### 2. Feature Architecture Breakdown
+
+#### A. Voice-Powered Genie (`VoiceControls.tsx` + `POST /api/voice/transcribe`)
+- **Dual-Path Speech-to-Text (STT):** Uses zero-key browser `window.SpeechRecognition` / `webkitSpeechRecognition` (`en-IN` / `hi-IN`) when available, and seamlessly falls back to recording `audio/webm` via `MediaRecorder` and sending the buffer through the Next.js BFF to `POST /api/voice/transcribe` (which runs Groq's `whisper-large-v3-turbo` server-side).
+- **Privacy & Security Controls:** Authenticated (`requireAuth`), rate-limited (`authRateLimiter`), strictly validates MIME type (`audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav`), caps payload at `4 MB` / `35s`, and forwards audio directly from memory without persisting raw voice files to disk or PostgreSQL.
+- **Human-in-the-Loop Rule:** Dictated or transcribed text populates the editable `<textarea>` composer—it **never** auto-submits or triggers order approval from ambient speech.
+- **Sanitized Text-to-Speech (TTS):** `sanitizeTextForSpeech()` strips Markdown, JSON blocks, `conf_*` confirmation tokens, and `Bearer ...` strings before invoking `window.speechSynthesis`, preventing accidental leakage or robotic reading of protocol payloads.
+
+#### B. Hinglish & Devanagari Conversational Safety (`prompt.ts`, `consent.ts`, `orchestrator.ts`)
+- **Numeral & Budget Normalization:** `normalizeNumericStrings()` converts Devanagari digits (`०-९`) to ASCII digits (`0-9`), enabling regex budget extractors (`300 ke andar`, `budget 500 kar do`, `३०० के अंदर`) to enforce spending caps deterministically regardless of script.
+- **Conditional Consent Protection:** Simply detecting `"haan"` or `"yes"` is dangerous if the user says *"Haan, lekin paneer change karo"* or *"Haan par peanut mat dalna"*. `consent.ts` checks `NEGATION_OR_MODIFICATION_PATTERN` (`nahi|mat|ruko|badal|badlo|hatao|lekin|magar|par|change|swap|remove|add`) before accepting a turn as final checkout consent.
+
+#### C. Collaborative Group Ordering (`apps/server/src/modules/groups/*` + `/groups/*`)
+```text
+Host (JWT Cookie) ─► POST /api/groups ─► GroupOrderSession + GroupInvitation (csprng token)
+                                                   │
+Guest Browser ─────► GET /groups/join/:token ──────┼─► POST /api/groups/join/:token/guest
+                                                   │      └─ Sets isolated HttpOnly twiggy_session
+                                                   │         (Zero Host JWT shared!)
+Both Browsers ─────► EventSource /api/groups/:id/stream (SSE live sync)
+                                                   │
+Host Only ─────────► POST /api/groups/:id/preview ─► Validates ALL members' diets,
+                                                     allergens, individual caps & group budget
+                                                   │
+                     POST /api/groups/:id/place ───► Atomic TX creates standard `Order` (`ORD-*`)
+```
+- **Why Isolated Guest Sessions Instead of Sharing Host Tokens:** Each guest clicking `"Join Group as Guest"` gets their own isolated ephemeral `User` (`isEvalUser = true`, `role = PARTICIPANT`) and their own `HttpOnly` cookie set by the Next.js BFF. They can set their own diet/allergens and edit *only* their own `GroupCartItem` rows (`403` on someone else's items or host checkout).
+- **Individual vs Shared Dish Safety (`isShared`):** Adding a dish for yourself checks *your* diet and allergens; marking a dish `isShared = true` validates it against **every** member in the group (`GroupMember`), blocking if *any* participant has an incompatible diet or declared allergen!
+- **Atomic Group Checkout:** `placeGroupOrder()` runs inside `prisma.$transaction`, locks the active `GroupConfirmation` via `updateMany({ where: { id, status: "ACTIVE" } })`, revalidates every member's safety and group/member budgets, handles the mandatory `> ₹2,000` 2-stage gate, creates a genuine `Order` (`ORD-*`), and broadcasts SSE updates to every participant's browser.
+
+#### D. Context-Aware Recommendations (`context.service.ts`)
+- Computes city local time in `Asia/Kolkata` across 5 meal windows (`breakfast`, `lunch`, `evening_snacks`, `dinner`, `late_night`) and fetches current conditions from **Open-Meteo** (cached 15 minutes per city with a 3-second timeout).
+- If Open-Meteo is offline or times out, `fetchCityWeather()` degrades cleanly to `{ status: "unavailable", temperatureC: null }`—never stalling chat or fabricating fake temperatures.
+- Crucially, contextual rankings call `searchDishes(..., userId)` so stored diet, allergens, open-restaurant state, and budget caps **always take strict precedence** over rainy/hot heuristics.
+
+#### E. Interactive `/mcp` Playground & Evaluation Dashboard (`/mcp-docs` + `/api/mcp-execute` + `/api/eval-report`)
+- `/api/mcp-execute` connects server-side to `POST /mcp` (`initialize` + `tools/call`) using the user's `HttpOnly` session cookie (or a read-only server-minted sandbox token if logged out), blocks state-mutating tools unless `allowMutations: true` is opted into, and blocks `place_order` without an explicit `confirmation_id`.
+- `/api/eval-report` serves sanitized artifacts directly from `evals/results/*.json` and `evals/FAILURE_LOG.md`, paired with interactive `All / Passed / Failed / Skipped` filter pills.
+
+---
+
+### 3. Phase 5 & Phase 6 Interview Questions & Answers (28 Q&As)
+
+1. **Q: How does voice input protect users from dangerous mis-transcriptions?**  
+   *A:* Both Web Speech API and Groq `whisper-large-v3-turbo` place the transcript into the editable text box instead of sending it automatically, and backend confirmation rules still require explicit UI/turn confirmation before placing any order.
+2. **Q: Why send microphone audio to `/api/voice/transcribe` instead of calling Groq directly from React?**  
+   *A:* Calling Groq from browser code would leak `GROQ_API_KEY`. Routing audio through the Next.js BFF to Express keeps the key strictly server-side while enforcing auth, rate limits, 4 MB upload caps, and MIME validation.
+3. **Q: Do we store uploaded voice recordings in PostgreSQL or on disk?**  
+   *A:* No. `express.raw` buffers the small audio clip purely in memory for the single Groq Whisper request and discards it immediately after returning `{ text }`.
+4. **Q: How do you test voice controls honestly in headless Playwright CI without a physical microphone?**  
+   *A:* We mock `window.SpeechRecognition` via `page.addInitScript` to verify the EN/HI toggle, transcription-to-composer insertion, and non-auto-submit behavior in Chromium, test `/api/voice/transcribe` MIME/auth/Whisper integration cleanly in Vitest, and explicitly document what used browser mocks vs hardware mics.
+5. **Q: Why does `sanitizeTextForSpeech` strip JSON and `conf_*` strings before calling `speechSynthesis`?**  
+   *A:* Reading raw confirmation tokens, JSON braces, or Markdown syntax aloud is confusing for users and risks speaking sensitive identifiers.
+6. **Q: Give an example of a Hinglish adversarial phrase that would break naive `"yes/haan"` regex matching.**  
+   *A:* `"Haan, lekin paneer change karo"` or `"Haan par peanut mat dalna"` contains `"haan"`, yet is *not* final approval. Checking negation and modification keywords first prevents premature order placement.
+7. **Q: Why normalize Devanagari numerals (`०-९`) inside `prompt.ts` before extracting budgets?**  
+   *A:* A user typing `"३०० के अंदर"` shouldn't bypass deterministic regex budget tracking just because digits aren't ASCII `0-9`.
+8. **Q: In Group Ordering, how does a friend join without exposing the host's JWT?**  
+   *A:* The invite URL contains a random opaque `GroupInvitation.token`, never a JWT. When a friend clicks **Join Group as Guest**, `POST /api/groups/join/:token/guest` creates a brand-new isolated participant user and sets that guest's own `HttpOnly` cookie.
+9. **Q: What prevents a participant in a Group Order from deleting another person's dish or clicking checkout?**  
+   *A:* Backend authorization verifies `item.memberId === myMember.id` (`403` otherwise) on item edits, and checks `myMember.role === "HOST"` before allowing `preview` or `place`.
+10. **Q: Why distinguish personal group items from `isShared = true` dishes?**  
+    *A:* If Rohan eats chicken and Priya is vegan/peanut-allergic, Rohan's personal dish only needs to be safe for Rohan—whereas a shared pizza or biryani (`isShared = true`) must satisfy *every* participant's dietary rules and allergens simultaneously.
+11. **Q: How does live cart sync work across two independent browser sessions in `/groups/[id]`?**  
+    *A:* Both clients subscribe via `EventSource` to `/api/backend/groups/:id/stream`. Every DB commit (member join, ready toggle, add/update/remove item, checkout) emits an in-process `groupEvents` signal prompting connected sessions to fetch fresh authoritative PostgreSQL state.
+12. **Q: Why trigger a fresh fetch (or authoritative state emit) instead of patching React state blindly from SSE deltas?**  
+    *A:* Reading authoritative database totals guarantees two concurrent member edits never drift out of sync or miscalculate remaining group budget ceilings.
+13. **Q: What happens if a group cart item exceeds one member's individual spending cap while still under the total group budget?**  
+    *A:* `addGroupCartItem` and `updateGroupCartItem` compute that member's subtotal including the proposed quantity and reject it with `BUDGET_EXCEEDED` before mutating the cart.
+14. **Q: Why does a group order reuse the existing `Order` and `OrderSimulator` tables at checkout?**  
+    *A:* Creating a genuine `Order` (`ORD-*`) means existing order tracking (`GET /api/orders/:id/stream`), lifecycle transitions (`PLACED → DELIVERED`), and cancellation rules work seamlessly without duplicating a parallel order engine.
+15. **Q: What happens if a host clicks "Preview", a participant adds one more samosa, and the host immediately clicks "Place Order"?**  
+    *A:* `addGroupCartItem`, `updateGroupCartItem`, and diet updates increment `group.version` and cancel any `ACTIVE` `GroupConfirmation` inside PostgreSQL, forcing a fresh preview and preventing stale-total checkout.
+16. **Q: How does the `> ₹2,000` second-stage confirmation work in Group Ordering?**  
+    *A:* Just like single-user chat, `POST /api/groups/:id/place` returns `status: "awaiting_high_value_confirmation"` if `finalPayablePaise > 200000` and `high_value_confirmed !== true`, requiring a second explicit host confirmation click.
+17. **Q: How do you test Open-Meteo weather integration cleanly without relying on external internet uptime in Vitest?**  
+    *A:* `context.service.ts` calls `https://api.open-meteo.com/v1/forecast` with a 3-second timeout and 15-minute per-city cache; unit tests spy on `globalThis.fetch` to verify single-call caching, all 5 IST time windows via `nowIso`, rainy/hot/cool classification, and graceful `"unavailable"` degradation on network failures.
+18. **Q: Could rainy weather hints ever cause Genie to recommend a non-Jain spicy dish to a Jain user?**  
+    *A:* Never. Contextual queries invoke `searchDishes(..., userId)`, where deterministic diet, declared allergen, open-restaurant, and budget filters execute inside the database query and guardrail engine.
+19. **Q: Why check both `Asia/Kolkata` formatting and an explicit `nowIso` parameter in `context.service.ts`?**  
+    *A:* Server containers often run in UTC (like Railway/GitHub Actions), whereas all 6 Twiggy cities run in IST (`UTC+5:30`). `Intl.DateTimeFormat` with `Asia/Kolkata` prevents off-by-5.5-hour meal suggestions, and `nowIso` makes all 5 time windows 100% testable at any hour of the day.
+20. **Q: How does the `/mcp-docs` Interactive Playground avoid leaking bearer tokens while still running real `/mcp` calls?**  
+    *A:* The Next.js Route Handler `POST /api/mcp-execute` reads the browser's `HttpOnly` `twiggy_session` cookie (or mints an ephemeral server-side read-only eval token when logged out), speaks Streamable HTTP JSON-RPC (`initialize` + `tools/call`) directly to Express `/mcp`, and returns only sanitized `structuredContent`, `isError`, and latency.
+21. **Q: Why disable state-mutating tools in the MCP Playground by default?**  
+    *A:* Curiously clicking around `/mcp-docs` shouldn't accidentally clear a cart or place an order; requiring an explicit opt-in checkbox (`allowMutations`) and blocking `place_order` without a valid `confirmation_id` enforces safe exploration.
+22. **Q: Why load `/api/eval-report` from actual `evals/results/*.json` files with status filters instead of hardcoding benchmark numbers in JSX?**  
+    *A:* Reviewers can verify live counts (`32/40` passed, `8` failed — including exact rate-limit reasons like Groq TPD exhaustion) and inspect individual failure notes honestly, matching strict non-fabrication engineering standards.
+23. **Q: What real bug did Phase 5's 40-intent evaluation catch in `catalog.service.ts` (`FAIL-02`)?**  
+    *A:* `searchRestaurants` used literal `contains` on filler words like `"light jain lunch"` and strict `equals` on `cuisine`, returning 0 matches when compatible dishes existed (`Intent #2, #7, #9, #13`). Adding `normalizeCatalogQuery` and substring cuisine matching resolved it cleanly.
+24. **Q: What did Phase 5 catch regarding manual cart controls vs chat budgets (`BUG-P5-02` / `FAIL-04`)?**  
+    *A:* Setting `"under ₹300"` in chat stored `Conversation.activeBudgetPaise` immediately, but `Cart.activeBudgetPaise` wasn't synchronized until Genie called `add_to_cart`, allowing a direct REST click (`POST /api/cart/items`) to bypass the active budget. Syncing `Cart.activeBudgetPaise` on turn start closed that cross-surface gap.
+25. **Q: What architectural improvement did Groq's free-tier `8,000` TPM / `200,000` TPD constraint force?**  
+    *A:* `compactResultForLlm` (-60–70% tool token footprint), `maxRetries: 0` fast-fail, mid-turn `onStepFinish` model fallback (`120b → 20b → qwen3.8-27b`), and proper `429 RATE_LIMITED` wrapping when daily TPD exhausts.
+26. **Q: Why does `/api/groups` expire invitations after a configurable window and support one-click rotation?**  
+    *A:* Expiring tokens limit link leakage risk, and clicking **Rotate** inside `/groups/[id]` revokes prior tokens inside PostgreSQL while issuing a fresh unguessable token without disrupting active joined members.
+27. **Q: Why keep `data/twiggy_genie_v1/` untouched even while normalizing spice levels and allergen aliases?**  
+    *A:* Preserving immutable source data ensures any reviewer can audit dataset parity (`120` restaurants, `3,000` dishes) and cleanly separate ingestion normalization from raw truth.
+28. **Q: How would you migrate `GroupEvents` SSE sync if Twiggy scaled horizontally beyond 1 Express server instance?**  
+    *A:* Because PostgreSQL already holds the authoritative cart/member state, `groupEvents.ts` only acts as a lightweight wake-up signal; swapping its local `EventEmitter` for PostgreSQL `LISTEN/NOTIFY` or Redis Pub/Sub scales across multiple Express replicas with zero schema rewrite.

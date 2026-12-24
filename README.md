@@ -2,7 +2,7 @@
 
 **Natural-Language Conversational Food Ordering Platform + Remote MCP Server**
 
-> **Project Status:** Phase 4 (Warm Kitchen Editorial Next.js 16 Web Frontend + 3-Pane Genie Workspace + BFF `HttpOnly` Cookie Proxy + Live Groq & Playwright E2E) **COMPLETE**. Ready for Phase 5 (Security Audit & 40-Intent Evaluation Suite) upon approval.
+> **Project Status:** Phase 6 (Voice Genie STT/TTS, Hinglish & Multilingual Safety, Collaborative Group Ordering via SSE, Context-Aware IST/Open-Meteo Recommendations, Interactive `/mcp` Playground & Filtered Evaluation Dashboard) **COMPLETE**. Ready for Phase 7 (Public Cloud Deployment & Final Smoke Audit) upon approval.
 
 ---
 
@@ -87,14 +87,22 @@ twiggy-genie/
 - **Design System:** **Warm Kitchen Editorial** (`#FAF7F2` warm ivory, `#1C1917` charcoal, `#E85D04` saffron orange, `Fraunces` display + `Plus Jakarta Sans` UI + `JetBrains Mono` traces, tasteful liquid-glass overlays).
 - **Security Architecture (`ADR-012`):** Same-origin Next.js BFF proxy (`/api/backend/[...path]`) and `/api/demo-eval-login` keep the `twiggy_session` JWT strictly inside an `HttpOnly`, `SameSite=Lax` cookie—zero bearer tokens are exposed to browser `localStorage` or client JS.
 - **Quick Evaluator Demo Login:** Generates a fresh isolated user per session via `POST /api/eval/token` from the landing page, `/login`, or `/chat` navbar.
-- **Implemented Routes (13+ screens):** `/`, `/login`, `/signup`, `/onboarding`, `/chat`, `/chat/[id]`, `/restaurants`, `/restaurants/[id]`, `/cart`, `/orders`, `/orders/[id]`, `/profile`, `/addresses`, `/mcp-docs`.
+- **Implemented Routes (16 screens):** `/`, `/login`, `/signup`, `/onboarding`, `/chat`, `/chat/[id]`, `/restaurants`, `/restaurants/[id]`, `/cart`, `/orders`, `/orders/[id]`, `/profile`, `/addresses`, `/groups`, `/groups/[id]`, `/groups/join/[token]`, `/mcp-docs`.
+- **Phase 6 Bonus Capabilities:**
+  - **Voice Genie:** Dual EN/HI dictation (`Web Speech API` + server-side `POST /api/voice/transcribe` Groq Whisper `whisper-large-v3-turbo`, 4 MB/35s limits, editable before send) + sanitized `SpeechSynthesis` TTS controls.
+  - **Hinglish & Devanagari Support:** Devanagari digit conversion (`०-९`), Hinglish budgets (`"300 ke andar"`), and conditional-rejection safety (`"Haan, lekin paneer change karo"` blocked).
+  - **Collaborative Group Ordering:** Expiring/rotatable shareable invite tokens, isolated guest sessions (`HttpOnly` cookies, zero shared host JWTs), individual vs shared-dish allergen/diet safety checks, live SSE cart sync (`/api/groups/:id/stream`), and host-only atomic checkout (`> ₹2,000` 2-stage gate).
+  - **Context-Aware Recommendations:** `Asia/Kolkata` 5-slot meal cadence + cached Open-Meteo weather (`GET /api/recommendations/context`) with graceful offline fallback and strict safety precedence.
+  - **Interactive `/mcp` Playground & Eval Dashboard (`/mcp-docs`):** Live Streamable HTTP tool invocation via `/api/mcp-execute` (read-only default, mutation opt-in, no confirmation bypass) + filtered evaluation tables (`All | Passed | Failed | Skipped`).
 
 | Screen | Desktop / Mobile Preview |
 |---|---|
 | Landing Page (`1440px` & `390px`) | [Desktop](docs/screenshots/01_landing_desktop.png) · [Mobile](docs/screenshots/02_landing_mobile.png) |
 | Genie 3-Pane Workspace & Live MCP Traces | [Desktop Chat](docs/screenshots/03_genie_chat_desktop.png) · [Mobile Drawer](docs/screenshots/05_genie_mobile.png) |
+| Voice UI & IST/Open-Meteo Context Welcome | [Voice & Context](docs/screenshots/10_voice_context_chat.png) |
 | Order Preview & 2-Stage Confirmation | [Order Preview](docs/screenshots/04_order_preview_desktop.png) |
-| Live SSE Order Tracking & MCP Docs | [Order Tracking](docs/screenshots/07_order_tracking.png) · [MCP Docs](docs/screenshots/06_mcp_docs.png) |
+| Collaborative Group Ordering (2-Browser SSE) | [Group Room](docs/screenshots/08_group_ordering.png) |
+| Live SSE Order Tracking & MCP Docs / Playground | [Order Tracking](docs/screenshots/07_order_tracking.png) · [MCP Docs](docs/screenshots/06_mcp_docs.png) · [Playground & Evals](docs/screenshots/09_mcp_playground_evals.png) |
 
 ---
 
@@ -176,7 +184,8 @@ Executed directly against isolated `TEST_DATABASE_URL`, Streamable HTTP `/mcp`, 
 | **Direct `/mcp` 13-Tool Verification (`eval:mcp`)** | **`13 / 13` passed** (`657 ms` avg latency) |
 | **Agent Average / P50 / P95 Latency** | `3,223 ms` / `3,294 ms` / `5,430 ms` |
 | **Average Tool Calls & Total Token Cost** | `0.95` calls/intent · `117,290` tokens (`$0.062885` est. total) |
-| **Layer A Unit + Integration + MCP + Security (`pnpm test`)** | **`44 / 44` passed** (`10` `@twiggy/shared` + `34` `@twiggy/server`) |
+| **Layer A Unit + Integration + MCP + Security (`pnpm test`)** | **`52 / 52` passed** (`10` `@twiggy/shared` + `42` `@twiggy/server` across Phases 1–6) |
+| **Playwright Full-Stack E2E (Non-LLM + Phase 6 Bonuses)** | **`6 / 6` passed** (2-browser SSE group sync, MCP playground, voice UI, context card) |
 
 ---
 

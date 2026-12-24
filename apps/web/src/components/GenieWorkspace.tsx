@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
+  Clock,
+  CloudRain,
   Code2,
   LogOut,
   MapPin,
@@ -22,6 +24,7 @@ import {
   ShoppingBag,
   Sparkles,
   Square,
+  Sun,
   Trash2,
   User,
   Users,
@@ -76,6 +79,32 @@ interface ChatMessageItem {
   placedOrder?: OrderRecordView;
 }
 
+interface ContextRecommendationData {
+  city: string;
+  localTimeLabel: string;
+  mealSlot: string;
+  mealLabel: string;
+  weather: {
+    status: "live" | "unavailable";
+    condition: "rainy" | "hot" | "cool" | "pleasant" | "unknown";
+    temperatureC: number | null;
+    label: string;
+  };
+  heuristicNote: string;
+  safetyNote: string;
+  suggestedPrompts: string[];
+  dishes: Array<{
+    dishId: string;
+    dishName: string;
+    priceRupees: number;
+    estimatedEtaMinutes: number;
+    rating: number;
+    spiceLevel: number;
+    vegType: string;
+    restaurant: { id: string; name: string; cuisine: string };
+  }>;
+}
+
 const WELCOME_SUGGESTIONS = [
   "Find something spicy under ₹300",
   "Dinner under ₹300",
@@ -110,6 +139,7 @@ export function GenieWorkspace({
   const [input, setInput] = useState("");
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [voiceMuted, setVoiceMuted] = useState(false);
+  const [contextData, setContextData] = useState<ContextRecommendationData | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [activePreview, setActivePreview] = useState<OrderPreviewPayload | null>(null);
@@ -163,6 +193,21 @@ export function GenieWorkspace({
       void loadConversations();
     }
   }, [session, loadConversations]);
+
+  useEffect(() => {
+    if (!session || messages.length > 0) return;
+    let cancelled = false;
+    apiFetch<ContextRecommendationData>("/recommendations/context?limit=3")
+      .then((res) => {
+        if (!cancelled) setContextData(res);
+      })
+      .catch(() => {
+        // Fallback gracefully to static WELCOME_SUGGESTIONS
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, messages.length]);
 
   useEffect(() => {
     if (initialConversationId && session) {
@@ -689,8 +734,66 @@ export function GenieWorkspace({
                     </div>
                   )}
 
-                  <div className="mt-6 grid gap-2 text-left sm:grid-cols-2">
-                    {WELCOME_SUGGESTIONS.map((s) => (
+                  {contextData && (
+                    <div
+                      data-testid="context-banner"
+                      className="mt-5 rounded-2xl border border-[#E5DDD0] bg-[#FAF7F2]/90 p-3.5 text-left"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#1C1917]">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1E6] px-2.5 py-0.5 text-[#E85D04]">
+                            <Clock className="h-3 w-3" />
+                            {contextData.mealLabel} · {contextData.localTimeLabel}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#E5DDD0] bg-white px-2.5 py-0.5 text-[#57534E]">
+                            {contextData.weather.condition === "rainy" ? (
+                              <CloudRain className="h-3 w-3 text-[#2563EB]" />
+                            ) : (
+                              <Sun className="h-3 w-3 text-[#D97706]" />
+                            )}
+                            {contextData.city}: {contextData.weather.label}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-medium text-[#78716C]">
+                          Time + Open-Meteo cue
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-[#57534E]">{contextData.heuristicNote}</p>
+                      <p className="mt-1 text-[11px] text-[#78716C]">{contextData.safetyNote}</p>
+
+                      {contextData.dishes.length > 0 && (
+                        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                          {contextData.dishes.slice(0, 3).map((d) => (
+                            <button
+                              key={d.dishId}
+                              type="button"
+                              onClick={() =>
+                                void sendMessage(
+                                  `Tell me about ${d.dishName} from ${d.restaurant.name} and add 1 to my cart if safe.`,
+                                )
+                              }
+                              className="rounded-xl border border-[#E5DDD0] bg-white p-2.5 text-left transition hover:border-[#E85D04]/50 hover:bg-[#FFF1E6]/40"
+                            >
+                              <div className="flex items-start justify-between gap-1">
+                                <span className="line-clamp-1 text-xs font-semibold text-[#1C1917]">
+                                  {d.dishName}
+                                </span>
+                                <span className="shrink-0 text-xs font-bold text-[#E85D04]">
+                                  ₹{d.priceRupees}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 line-clamp-1 text-[11px] text-[#57534E]">
+                                {d.restaurant.name} · {d.estimatedEtaMinutes}m
+                              </p>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="mt-5 grid gap-2 text-left sm:grid-cols-2">
+                    {(contextData?.suggestedPrompts ?? WELCOME_SUGGESTIONS).map((s) => (
                       <button
                         key={s}
                         type="button"

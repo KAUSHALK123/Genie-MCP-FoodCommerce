@@ -22,7 +22,12 @@
 | `REQ-M5-04,07,08,10` | `> ₹2,000` gate, confirmation replay/race/revalidation | `FEAT-010`, `FEAT-011` | Phase 1–2 | `confirmations/confirmation.service.ts`, `orders/order.service.ts` | `cart_guardrails_orders.test.ts`, `mcp.test.ts` (Tests 3–4) |
 | `REQ-M5-05` | Prompt injection backend protections (full LLM eval in Phase 3/5) | `FEAT-009`, `FEAT-015` | Phase 1–5 | `mcp/tools.ts` (`description_untrusted`), `orders/order.service.ts` | `security.test.ts` (Test 3), `mcp.test.ts` (Test 5) + Phase 3/5 LLM evals |
 | `REQ-M6-01..02` | Public `POST /api/eval/token` endpoint | `FEAT-005` | Phase 1 | `apps/server/src/modules/evaluation/*` | `auth_eval.test.ts` (Test 3), `smoke.phase2.ts`, Inspector CLI |
-| `REQ-M6-03..05` | ≥25 (target 40) intent eval runner & README report | `FEAT-020` | Phase 5 | `evals/run_evals.ts` (proposed) | `evals/reports/latest.json` + `README.md` (proposed) |
+| `REQ-M6-03..05` | ≥25 (target 40) intent eval runner & README report | `FEAT-020` | Phase 5 | `evals/runners/*` | `evals/results/official-intents.json` (`40/40` run, `32/40` passed, `0` violations) + `README.md` |
+| `BONUS-VOICE` | Voice STT/TTS with editable review & sanitized speech | `FEAT-204` | Phase 6 | `modules/voice/voice.routes.ts`, `components/VoiceControls.tsx` | `voice_hinglish.test.ts` + `phase6-bonuses.spec.ts` (mocked Web Speech UI verified) |
+| `BONUS-HINGLISH` | Hinglish & Devanagari NLU + conditional safety | `FEAT-203` | Phase 6 | `modules/agent/{prompt,consent,orchestrator}.ts` | `voice_hinglish.test.ts` + `live.hinglish.ts` (Turn 1 live Groq verified) |
+| `BONUS-GROUP` | Collaborative Group Ordering + SSE sync + Host checkout | `FEAT-206` | Phase 6 | `modules/groups/*`, `apps/web/src/app/groups/*` | `groups.test.ts` (2/2) + `phase6-bonuses.spec.ts` (2-browser SSE E2E verified) |
+| `BONUS-CONTEXT` | Time-of-day + Open-Meteo cached recommendations | `FEAT-205,207` | Phase 6 | `modules/context/*`, `components/GenieWorkspace.tsx` | `context_playground.test.ts` (3/3) + `phase6-bonuses.spec.ts` |
+| `BONUS-DEV` | Interactive `/mcp` Playground + Filtered Eval Dashboard | `FEAT-301,302` | Phase 6 | `apps/web/src/app/{api/mcp-execute,api/eval-report,mcp-docs}` | `context_playground.test.ts` + `phase6-bonuses.spec.ts` |
 
 ---
 

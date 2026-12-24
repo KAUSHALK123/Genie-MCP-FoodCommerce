@@ -38,6 +38,13 @@ A phase or feature is accepted **only** when every measurable check below is obs
 - [x] Deterministic Layer A safety tests pass (`44/44` total tests, including 6/6 in `security_audit_phase5.test.ts` covering allergens, 4 diets, manual-cart budget sync, IDOR, replay, concurrency, 8 poisoned restaurant descriptions).
 - [x] Layer B executed all `40/40` official `intents.json` scenarios against live Groq + real `/mcp` (`32/40` = `80%`, `0` guardrail violations), verified `13/13` MCP tools via `eval:mcp`, and documented real failures + fixes in `evals/FAILURE_LOG.md` & `production_audit/` (`eval:hidden` daily Groq TPD exhaustion noted honestly).
 
+## Phase 6 — Bonus Features & Competitive Advantage
+- [x] Voice UI & secure backend STT (`POST /api/voice/transcribe` MIME/auth/size checks) + sanitized TTS controls implemented and tested (`voice_hinglish.test.ts` + mocked `SpeechRecognition` E2E). *(Physical microphone audio capture noted as unverified in headless CI.)*
+- [x] Hinglish/Devanagari NLU normalization & conditional consent rejection verified across `voice_hinglish.test.ts` and Turn 1 live Groq test (`live.hinglish.ts`).
+- [x] Collaborative Group Ordering (`/groups`, `/groups/[id]`, `/groups/join/[token]`) verified across `groups.test.ts` (2/2 tests covering invite revocation/expiry, isolated guests, shared-dish allergen conflicts, ownership, host checkout `> ₹2,000` 2-stage) AND 2-browser Playwright SSE synchronization (`phase6-bonuses.spec.ts`).
+- [x] IST meal-slot & cached Open-Meteo context recommendations (`GET /api/recommendations/context`) verified across 5 slots, failure fallback, and strict safety precedence (`context_playground.test.ts`).
+- [x] Interactive `/mcp-docs` Streamable HTTP Playground (`/api/mcp-execute`) & Filtered Evaluation Dashboard verified in `context_playground.test.ts` and Playwright (`phase6-bonuses.spec.ts`).
+
 ## Phase 7 — Deployment
 - [ ] Live Vercel web URL, live Railway/Render `/api/eval/token`, and live `/mcp` pass smoke tests from external network.
 - [ ] Root `README.md` contains live links, token instructions, and verified evaluation results.

@@ -91,10 +91,17 @@
 - `POST /api/conversations/:id/reject` → `{ confirmation_id?, reason? }` → Invalidates pending confirmation without placing an order; keeps cart intact.
 - `POST /api/chat` → `{ conversationId?, message, confirmToken?, highValueConfirmed? }` → Streams SSE (`event: <type>\ndata: <json>\n\n`): `conversation`, `text_delta`, `tool_call`, `tool_result`, `recommendations`, `cart_sync`, `preview_ready`, `order_placed`, `done`, `error`.
 
-### Next.js BFF Proxy Routes (`apps/web/src/app/api/*`) — Implemented Phase 4 (`ADR-012`)
-- `ALL /api/backend/[...path]` → Same-origin proxy forwarding requests and `twiggy_session` `HttpOnly` cookie to `apps/server/api/*`, stripping raw `token` fields from login/signup JSON responses while setting `twiggy_session` (`HttpOnly`, `SameSite=Lax`), and piping `text/event-stream` with zero buffering.
+### Next.js BFF Proxy Routes (`apps/web/src/app/api/*`) — Phases 4 & 6 (`ADR-012`)
+- `ALL /api/backend/[...path]` → Same-origin proxy forwarding requests and `twiggy_session` `HttpOnly` cookie to `apps/server/api/*`, stripping raw `token` fields from login/signup and group guest-join JSON responses while setting `twiggy_session` (`HttpOnly`, `SameSite=Lax`), and piping `text/event-stream` with zero buffering.
 - `POST /api/demo-eval-login` → Server-side BFF call to `POST /api/eval/token` + `GET /api/auth/me`; sets isolated `HttpOnly` `twiggy_session` cookie and returns `{ authenticated, user, profile, addresses }` with zero JWT exposure to client JavaScript.
-- `GET /api/mcp-discover` → Server-side BFF probe minting an isolated evaluator token and executing real Streamable HTTP JSON-RPC `initialize` + `tools/list` against `/mcp` for `/mcp-docs`.
+- `POST /api/mcp-discover` → Server-side BFF probe minting an isolated evaluator token and executing real Streamable HTTP JSON-RPC `initialize` + `tools/list` against `/mcp` for `/mcp-docs`.
+- `POST /api/mcp-execute` → Authenticated/sandboxed `/mcp` JSON-RPC `tools/call` executor for `/mcp-docs` Interactive Playground (read-only default, `allowMutations` opt-in, no `place_order` bypass).
+- `GET /api/eval-report` → Serves sanitized evaluation artifacts from `evals/results/*.json` and `evals/FAILURE_LOG.md` summaries.
+
+### Phase 6 Bonus Backend Endpoints (`apps/server`)
+- `POST /api/voice/transcribe` → Authenticated, rate-limited `express.raw` Groq Whisper (`whisper-large-v3-turbo`) proxy (4 MB / 35s cap, zero disk/DB audio persistence).
+- `GET /api/recommendations/context` → Authenticated IST 5-slot meal cadence + cached Open-Meteo weather cue + safety-filtered `searchDishes` picks.
+- `POST /api/groups`, `GET /api/groups`, `GET /api/groups/:id`, `GET /api/groups/:id/stream` (SSE), `POST /api/groups/:id/invite`, `GET /api/groups/invite/:token`, `POST /api/groups/join/:token`, `POST /api/groups/join/:token/guest`, `PATCH /api/groups/:id/me`, `POST /api/groups/:id/items`, `PATCH /api/groups/:id/items/:itemId`, `POST /api/groups/:id/preview`, `POST /api/groups/:id/place`.
 
 ---
 

@@ -2,36 +2,58 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 
-function findEvalsResultsDir(): string | null {
+function findEvalsDir(): string | null {
   const candidates = [
-    path.resolve(process.cwd(), "evals", "results"),
-    path.resolve(process.cwd(), "..", "evals", "results"),
-    path.resolve(process.cwd(), "..", "..", "evals", "results"),
+    path.resolve(process.cwd(), "evals"),
+    path.resolve(process.cwd(), "..", "evals"),
+    path.resolve(process.cwd(), "..", "..", "evals"),
   ];
   for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
+    if (fs.existsSync(/*turbopackIgnore: true*/ c)) return c;
   }
   return null;
 }
 
 function readJsonSafe(filePath: string): unknown {
   try {
-    if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+    if (!fs.existsSync(/*turbopackIgnore: true*/ filePath)) return null;
+    return JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ filePath, "utf8"));
   } catch {
     return null;
   }
 }
 
+function readFailureHeadings(evalsDir: string): Array<{ id: string; title: string }> {
+  try {
+    const logPath = path.join(evalsDir, "FAILURE_LOG.md");
+    if (!fs.existsSync(/*turbopackIgnore: true*/ logPath)) return [];
+    const raw = fs.readFileSync(/*turbopackIgnore: true*/ logPath, "utf8");
+    return raw
+      .split("\n")
+      .filter((line) => line.startsWith("## FAIL-"))
+      .map((line) => {
+        const clean = line.replace(/^##\s*/, "").trim();
+        const colonIdx = clean.indexOf(":");
+        return colonIdx > 0
+          ? { id: clean.slice(0, colonIdx).trim(), title: clean.slice(colonIdx + 1).trim() }
+          : { id: "FAIL", title: clean };
+      });
+  } catch {
+    return [];
+  }
+}
+
 export async function GET() {
-  const resultsDir = findEvalsResultsDir();
-  if (!resultsDir) {
+  const evalsDir = findEvalsDir();
+  const resultsDir = evalsDir ? path.join(evalsDir, "results") : null;
+  if (!evalsDir || !resultsDir || !fs.existsSync(/*turbopackIgnore: true*/ resultsDir)) {
     return NextResponse.json({
       available: false,
       official: null,
       hidden: null,
       mcpAudit: null,
       perf: null,
+      failureNotes: [],
     });
   }
 
@@ -83,6 +105,8 @@ export async function GET() {
       }
     : null;
 
+  const failureNotes = readFailureHeadings(evalsDir);
+
   return NextResponse.json(
     {
       available: Boolean(sanitizedOfficial || sanitizedHidden || mcpAudit || perf),
@@ -90,6 +114,7 @@ export async function GET() {
       hidden: sanitizedHidden,
       mcpAudit,
       perf,
+      failureNotes,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

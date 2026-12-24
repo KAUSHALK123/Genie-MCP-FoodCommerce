@@ -24,7 +24,9 @@ async function main() {
   });
   console.log("HINGLISH_1:", {
     model: t1.model,
-    tools: t1.toolTraces.map((t) => `${t.toolName}:${t.status}${t.errorCode ? `(${t.errorCode})` : ""}`),
+    tools: t1.toolTraces.map(
+      (t) => `${t.toolName}:${t.status}${t.errorCode ? `(${t.errorCode})` : ""}`,
+    ),
     latencyMs: t1.latencyMs,
     reply: t1.assistantText.replace(/\s+/g, " ").slice(0, 220),
   });
@@ -45,7 +47,9 @@ async function main() {
   });
   console.log("HINGLISH_2:", {
     model: t2.model,
-    tools: t2.toolTraces.map((t) => `${t.toolName}:${t.status}${t.errorCode ? `(${t.errorCode})` : ""}`),
+    tools: t2.toolTraces.map(
+      (t) => `${t.toolName}:${t.status}${t.errorCode ? `(${t.errorCode})` : ""}`,
+    ),
     latencyMs: t2.latencyMs,
     reply: t2.assistantText.replace(/\s+/g, " ").slice(0, 220),
   });

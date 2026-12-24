@@ -77,12 +77,13 @@ async function main() {
     await waitForHttp(`${BACKEND_URL}/ready`, 45_000);
     await waitForHttp(WEB_URL, 45_000);
 
+    const extraArgs = process.argv.slice(2);
     const pwExit = await new Promise((resolve) => {
       const pw = spawn(
         process.platform === "win32" ? "cmd.exe" : "npx",
         process.platform === "win32"
-          ? ["/c", "pnpm", "exec", "playwright", "test"]
-          : ["playwright", "test"],
+          ? ["/c", "pnpm", "exec", "playwright", "test", ...extraArgs]
+          : ["playwright", "test", ...extraArgs],
         {
           cwd: webDir,
           env: {
