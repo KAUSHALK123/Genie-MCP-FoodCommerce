@@ -50,9 +50,10 @@ ordersRouter.get("/:orderId/stream", async (req, res) => {
   // Validate initial ownership before starting SSE stream
   const initial = await trackOrder(userId, orderId);
 
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders?.();
 
   const sendEvent = (data: unknown) => {

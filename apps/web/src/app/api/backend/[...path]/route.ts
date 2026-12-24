@@ -2,6 +2,9 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { getBackendBaseUrl } from "@/lib/backendUrl";
 
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
 const SESSION_COOKIE_NAME = "twiggy_session";
 
 async function proxyRequest(

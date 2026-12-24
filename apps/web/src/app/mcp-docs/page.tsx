@@ -234,12 +234,16 @@ export default function McpDocsPage() {
       .catch(() => undefined);
   }, []);
 
+  const publicApiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000").replace(
+    /\/+$/,
+    "",
+  );
+
   const mcpConfigSnippet = JSON.stringify(
     {
       mcpServers: {
         "twiggy-genie": {
-          type: "streamable-http",
-          url: "http://localhost:4000/mcp",
+          url: `${publicApiBase}/mcp`,
           headers: {
             Authorization: "Bearer <YOUR_EVAL_TOKEN>",
           },
@@ -250,7 +254,7 @@ export default function McpDocsPage() {
     2,
   );
 
-  const evalCurlSnippet = `curl -X POST http://localhost:4000/api/eval/token \\
+  const evalCurlSnippet = `curl -X POST ${publicApiBase}/api/eval/token \\
   -H "Content-Type: application/json" \\
   -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'`;
 

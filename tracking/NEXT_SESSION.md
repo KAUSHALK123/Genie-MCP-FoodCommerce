@@ -1,26 +1,14 @@
-# Next Session Handover — Starting Phase 7 (Deployment & Final Submission Audit)
+# Next Session Handover — Executing Approved Public Deployment & Post-Deploy Verification
 
-**Current Status:** Phases 0–6 (**Commerce Backend, Remote `/mcp`, Genie Agent, Warm Kitchen Editorial Web UI, Security Audit + 40-Intent Evals, and Bonus Features**) are **COMPLETE & VERIFIED**.  
-**Next Phase:** **Phase 7 — Production Cloud Deployment & Final Submission Audit**  
-**MANDATORY PREREQUISITE (`AGENTS.md`):** Obtain explicit user approval before starting Phase 7, creating/configuring external remote Git/cloud targets, or running production smoke tests.
-
----
-
-## Mandatory Boot Reading for Phase 7
-1. `AGENTS.md`
-2. `prd/02_FIXED_REQUIREMENTS.md` (`REQ-M1..M6` + `POST /api/eval/token` public contract)
-3. `prd/14_ACCEPTANCE_CRITERIA.md`
-4. `tracking/PROGRESS.md`, `tracking/DECISIONS.md`, `tracking/KNOWN_ISSUES.md`
+**Current Status:** All local Phase 7 code hardening, deployment manifests (`railway.toml`, `render.yaml`, `apps/web/vercel.json`), `README.md`, `demo/DEMO_SCRIPT.md`, `demo/INTERVIEW_QUICK_REVISION.md`, and `SUBMISSION_CHECKLIST.md` are **COMPLETE & VERIFIED**.  
+**Blocker / Gate:** Awaiting user approval for external GitHub publication, cloud deployment (Railway/Render + Vercel), and live post-deploy verification.
 
 ---
 
-## Phase 7 Scope & Checklist
-1. **Deploy Backend (`apps/server` → Railway or Render):**
-   - Set production Neon `DATABASE_URL` & `DIRECT_DATABASE_URL`, `JWT_SECRET`, `GROQ_API_KEY`, `LLM_PROVIDER=groq`, `WEB_APP_URL` (Vercel origin), and `ALLOWED_MCP_ORIGINS`.
-   - Apply Prisma production migrations (`pnpm db:migrate:deploy`) and verify 120 restaurants + 3,000 dishes (`pnpm db:seed`).
-2. **Deploy Frontend (`apps/web` → Vercel):**
-   - Point `BACKEND_API_URL` and `NEXT_PUBLIC_API_BASE_URL` to the live backend URL.
-3. **External Smoke Audit:**
-   - Run external `POST /api/eval/token` → `POST /mcp` (`initialize`, `tools/list`, read + guarded order flow) from local client against the public URL.
-   - Verify live web app (`/`, `/chat`, `/groups`, `/mcp-docs`) works cleanly in browser against deployed backend.
-   - Update root `README.md` with public URLs, evaluator curl snippet, and final verified status before submission (`Saturday, December 26, 2026`).
+## Execution Plan Once User Approves Deployment
+1. Push repository to the user's new public GitHub repository (`twiggy-genie`).
+2. Deploy `apps/server` to Railway (or Render) with production Neon credentials, `JWT_SECRET`, `GROQ_API_KEY`, `WEB_APP_URL`, and `MCP_ALLOWED_ORIGINS`.
+3. Verify `GET https://<backend>/ready`, `POST https://<backend>/api/eval/token`, and external official MCP client (`mcp.test` / Inspector) against `https://<backend>/mcp`.
+4. Deploy `apps/web` to Vercel (`Root Directory = apps/web`, `BACKEND_API_URL`, `NEXT_PUBLIC_API_BASE_URL`).
+5. Update `WEB_APP_URL` CORS allowlist to the final Vercel origin and execute Playwright + MCP smoke tests against the live public URLs (capturing real deployed screenshots).
+6. Update `README.md` live links & `SUBMISSION_CHECKLIST.md` with verified public evidence before final submission on Saturday, Dec 26, 2026.

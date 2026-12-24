@@ -157,3 +157,15 @@
   - `pnpm test`: **`52/52` passed** (`10/10` `@twiggy/shared` + `42/42` `@twiggy/server` across 10 files).
   - Playwright E2E (`commerce-and-ui.spec.ts` + `phase6-bonuses.spec.ts`): **`6/6` passed (`59.4s`)** against isolated `:4010` / `:3010` / `TEST_DATABASE_URL`, including 2-browser SSE Group Ordering sync & real Order creation, `/mcp-docs` live tool execution, and IST/Open-Meteo context banner.
 - **Next Session Recommendation:** Obtain explicit user approval to begin **Phase 7 — Production Cloud Deployment (Vercel + Railway/Render + Neon) & External Smoke Verification**.
+
+
+---
+
+### Session 008 — Phase 7: Deployment Readiness, Hardening & Hackathon Submission Prep
+- **Date:** 2026-12-24
+- **Goal:** Complete all local Phase 7 preparation without pushing or deploying prematurely: audit requirements/security/DB/hosting tiers, add proxy SSE hardening & deployment manifests (`render.yaml`, `railway.toml`, `apps/web/vercel.json`), polish `README.md`, `prd/16_DEPLOYMENT_PLAN.md`, `demo/DEMO_SCRIPT.md`, `demo/INTERVIEW_QUICK_REVISION.md` (52 Q&As + 3 mandatory walkthroughs), `SUBMISSION_CHECKLIST.md`, and run final pre-deploy regression checks.
+- **Outcomes:**
+  - Verified zero `.env`/secrets in Git files or history; verified Neon main DB has `3` migrations, `120` restaurants, `3,000` dishes, `6` cities.
+  - Added `X-Accel-Buffering: no` across all 3 Express SSE endpoints, `maxDuration = 120` & `force-dynamic` on `/api/backend/[...path]`, dynamic `NEXT_PUBLIC_API_BASE_URL` on `/mcp-docs`, hardened `run.bat`, and updated `.env.example`.
+  - Audited production dependencies (`pnpm audit --prod` flagged 2 transitive `@prisma/client>prisma` advisories: `effect` ReDoS + unused `mysql2`).
+  - Status: **READY FOR DEPLOYMENT** (pending user approval for external GitHub push & cloud deploy).

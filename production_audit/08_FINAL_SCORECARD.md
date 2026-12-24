@@ -1,26 +1,41 @@
-# 08 — Hackathon Scorecard (Evidence-Based Self-Assessment) & Phase 5 Readiness
+# 08 — Hackathon Scorecard (Evidence-Based Self-Assessment) & Deployment Readiness
 
 > [!NOTE]
-> Self-assessment based strictly on observed verification evidence as of 2026-12-24 (`0` claim of judges' actual score).
-
-| Area | Max Points | Estimated Self-Score | Verification Evidence & Remaining Gaps |
-|---|---:|---:|---|
-| Authentication & Data Model | 10 | 9.5 | Argon2id, `jose` HS256 JWT + DB revocation, BFF `HttpOnly` cookie proxy, normalized 17-table Prisma schema |
-| Commerce API | 15 | 14.5 | Exact paise math, 120R/3000D dataset, Haversine ETA, cart versioning, atomic TX orders, timestamp simulator |
-| Remote MCP Server | 20 | 19.5 | Official `@modelcontextprotocol/sdk@1.32.3` Streamable HTTP `/mcp`, `13/13` tools verified (`mcp-audit.json`), strict Zod in/out schemas (`KI-009` handled) |
-| Genie AI Agent | 20 | 17.0 | Real `/mcp` consumption (`@ai-sdk/mcp`), mid-turn fallback, turn-boundary approval; Run 2 scored `80%` (32/40) under Groq 8k TPM/200k TPD limits |
-| Deterministic Guardrails | 15 | 15.0 | `0` diet/allergen/budget/unauthorized/injection violations across 40 intents, `security_audit_phase5.test.ts` (6/6), 5-way race test |
-| Evaluations | 10 | 9.0 | Automated Layer A + 40-intent Layer B runner + `FAILURE_LOG.md` + UI dashboard (`eval:hidden` hit Groq daily TPD cap cleanly documented) |
-| Engineering Quality | 10 | 9.5 | Monorepo strict TypeScript, Prettier, Zod, Playwright E2E, structured ADRs & beginner interview docs |
-| **Total Base Core** | **100** | **~94.0** | Cloud deployment (`Phase 7`) & Groq paid/higher quota or secondary `GEMINI_API_KEY` remain key levers |
+> Self-assessment strictly reflects locally verified evidence as of 2026-12-24. Estimated scores are **not** official judges' results, and public cloud deployment awaits explicit user approval before counting final deployment reliability points.
 
 ---
 
-# 09 — Deployment Readiness (Pre-Phase 7 Checklist)
+## 1. Base Score Assessment (100 Points)
 
-- **Ready:** `apps/server` build (`dist/src/server.js`), `apps/web` production build (`next build`), `POST /api/eval/token` public contract, `/mcp` stateless HTTP transport, Neon PostgreSQL schema & seeding (`120` restaurants, `3,000` dishes).
-- **Remaining Blockers for Public Cloud Submission (Phase 7):**
-  1. Deploy `apps/server` to Railway/Render and set `BACKEND_API_URL` + `WEB_APP_URL` + `MCP_SERVER_URL`.
-  2. Deploy `apps/web` to Vercel.
-  3. Supply higher-quota Groq Dev key or optional `GEMINI_API_KEY` if high concurrent evaluation traffic is expected during judging.
-  4. Verify live public `POST /api/eval/token` and remote `/mcp` via MCP Inspector against the deployed URL.
+| Area | Max | Est. Score | Verification Evidence | Remaining Limitations / Gaps |
+|---|---:|---:|---|---|
+| Authentication & Data Model | 10 | 9.5 | Argon2id, `jose` HS256 JWT + `auth_sessions` revocation, BFF `HttpOnly` cookie proxy, normalized 22-table Prisma schema | Optional email confirmation link omitted; street geocoding falls back to city centroid |
+| Commerce API | 15 | 14.5 | Integer `pricePaise` math, `120R`/`3,000D` Neon dataset, Haversine ETA, cart versioning, atomic TX orders, timestamp simulator | Single-restaurant cart rule; simulated payment/delivery |
+| Remote MCP Server | 20 | 19.0 | Official `@modelcontextprotocol/sdk@1.32.3` Streamable HTTP `/mcp`, `13/13` tools (`mcp-audit.json`), Zod input/output schemas | Stateless HTTP (`405` on `GET`/`DELETE`); **public cloud `/mcp` verification pending deployment approval** |
+| Genie AI Agent | 20 | 17.5 | Real `/mcp` consumption (`@ai-sdk/mcp`), compact payloads, mid-turn fallback (`120b → 20b`), turn-boundary consent, multi-turn fixes | Phase 5 Run 2 scored `80%` (`32/40`) under Groq free-tier 8k TPM / 200k TPD limits |
+| Deterministic Guardrails | 15 | 15.0 | `0` diet/allergen/budget/unauthorized/injection violations across `40` intents, `security_audit_phase5.test.ts` (6/6), 5-way race test | Checks declared dataset allergen metadata only (`SafetyBadgeStrip` discloses clearly) |
+| Evaluations | 10 | 9.0 | Layer A (`52/52` Vitest) + Layer B `40/40` `intents.json` runner + `FAILURE_LOG.md` + interactive filter dashboard | `eval:hidden` hit Groq daily 200k TPD cap cleanly documented |
+| Engineering Quality | 10 | 9.5 | Strict TypeScript, Prettier, Zod contracts, `6/6` Playwright E2E, `railway.toml`/`render.yaml`/`vercel.json`, `run.bat`, 52+ Q&As | `pnpm audit --prod` shows 2 transitive advisories in `@prisma/client>prisma` (`effect`, unused `mysql2`) |
+| **Total Base Core** | **100** | **~94.0** | Strong local completion; final `~4–6` pt polish depends on live cloud deployment & Groq quota headroom | Pending user approval to publish repo & deploy to Vercel + Railway/Render |
+
+---
+
+## 2. Optional Bonus Capabilities Assessment (Up to 30 Bonus Points)
+
+| Bonus Feature | Verification Evidence | Honest Scope & Limitations |
+|---|---|---|
+| **Voice Input & Output** | `POST /api/voice/transcribe` (auth, rate limit, MIME/4MB checks, Groq Whisper) + `VoiceControls.tsx` (`voice_hinglish.test.ts` 3/3 + Playwright E2E) | Headless Playwright verified UI dictation via mocked `SpeechRecognition` (no physical mic in CI) |
+| **Hinglish & Devanagari Support** | `prompt.ts` Devanagari/budget rules + `consent.ts` conditional-rejection guard + live Groq Turn 1 (`live.hinglish.ts`) | Live Turn 2 hit Groq 200k daily TPD exhaustion (`429 RATE_LIMITED`) |
+| **Collaborative Group Ordering** | Dedicated Prisma tables, expiring invite links, isolated guest `HttpOnly` sessions, individual + shared safety, live SSE sync, host-only TX (`groups.test.ts` 2/2 + 2-browser Playwright E2E) | Uses in-process `EventEmitter` wakeups (`groupEvents.ts`); single-instance friendly |
+| **Context-Aware Recommendations** | `GET /api/recommendations/context` (5 IST slots + Open-Meteo 15m cache + fallback + strict safety) (`context_playground.test.ts` 3/3 + live Playwright banner) | Weather outage paths verified via `globalThis.fetch` spy |
+| **Interactive MCP Playground & Eval Filters** | `/api/mcp-execute` live Streamable HTTP executor with read-only defaults & confirmation guard + `/mcp-docs` status filters (`phase6-bonuses.spec.ts`) | `eval:report` reads local `evals/results/*.json` (gracefully hides on standalone Vercel build unless bundled) |
+
+---
+
+# 09 — Deployment Readiness Report (Phase 7 Pre-Approval Checkpoint)
+
+- **Neon PostgreSQL:** `3` migrations deployed; `120` restaurants, `3,000` dishes, `6` cities verified on `main`; `TEST_DATABASE_URL` strictly isolated.
+- **Backend (`apps/server`):** `render.yaml` & `railway.toml` configured with frozen build, Prisma generate + migrate deploy, `/ready` healthcheck, `X-Accel-Buffering: no` on all 3 SSE endpoints, stateless `/mcp`, and `PORT` binding.
+- **Frontend (`apps/web`):** `apps/web/vercel.json`, `maxDuration = 120` + `force-dynamic` on `/api/backend/[...path]`, dynamic `NEXT_PUBLIC_API_BASE_URL` snippets on `/mcp-docs`, zero client-side secrets.
+- **Git Hygiene:** Zero `.env` files, secrets, or `node_modules` tracked in `main` or Git history.
+- **Status:** **READY FOR DEPLOYMENT** (awaiting user approval before pushing to GitHub, creating cloud services, or running external public smoke tests).
