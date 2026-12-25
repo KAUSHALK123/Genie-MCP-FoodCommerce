@@ -964,3 +964,17 @@ Host Only ─────────► POST /api/groups/:id/preview ─► Val
     *A:* Preserving immutable source data ensures any reviewer can audit dataset parity (`120` restaurants, `3,000` dishes) and cleanly separate ingestion normalization from raw truth.
 28. **Q: How would you migrate `GroupEvents` SSE sync if Twiggy scaled horizontally beyond 1 Express server instance?**  
     *A:* Because PostgreSQL already holds the authoritative cart/member state, `groupEvents.ts` only acts as a lightweight wake-up signal; swapping its local `EventEmitter` for PostgreSQL `LISTEN/NOTIFY` or Redis Pub/Sub scales across multiple Express replicas with zero schema rewrite.
+
+
+---
+
+### Phase 7 Post-Deployment Walkthrough & Key Production Lessons
+
+1. **Q: What strict-monorepo bug broke the initial Vercel deploy even though local `next build` passed?**  
+   *A:* `apps/web/src/app/api/mcp-execute/route.ts` imported `"zod"` directly without declaring it in `apps/web/package.json`. Locally pnpm resolved through sibling workspace links, whereas Vercel's clean isolated install failed. Replacing it with a strict zero-dependency validator fixed Vercel builds cleanly without altering `pnpm-lock.yaml`.
+2. **Q: Why was `ssoProtection` critical to check right after deploying to Vercel?**  
+   *A:* Vercel enabled `vercel_authentication` by default (`all_except_custom_domains`), which would have blocked judges at a Vercel login wall. Running `vercel project protection disable` verified public HTTP `200` access on `https://twiggy-genie-plum-eta.vercel.app`.
+3. **Q: What HTTP/2 SSE proxy issue appeared in production and how was it fixed?**  
+   *A:* Passing `Connection: keep-alive` (a hop-by-hop HTTP/1.1 header) in Next.js `Response` headers over HTTP/2 and waiting solely for TCP EOF after `event: done` could delay UI stream completion. Stripping `Connection` in `/api/backend/[...path]` and terminating cleanly in `streamChatSse` upon `done`/`error` resolved it immediately.
+4. **Q: How did external `/mcp` verification catch a Playground UX bug?**  
+   *A:* Calling `get_menu` with `{ restaurantId }` returned `isError: true` because MCP tool schemas use snake_case (`restaurant_id`, `max_price_rupees`, `dish_id`, `order_id`). Updating `SAMPLE_TOOL_ARGS` in `mcp-docs/page.tsx` fixed live Playground exploration.

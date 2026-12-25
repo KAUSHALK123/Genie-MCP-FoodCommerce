@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { getBackendBaseUrl } from "@/lib/backendUrl";
 
 const SESSION_COOKIE_NAME = "twiggy_session";
@@ -26,11 +25,42 @@ const MUTATION_TOOLS = new Set([
 
 const ALLOWED_TOOLS = new Set([...READ_ONLY_TOOLS, ...MUTATION_TOOLS]);
 
-const executeSchema = z.object({
-  toolName: z.string().trim().min(1),
-  arguments: z.record(z.string(), z.unknown()).default({}),
-  allowMutations: z.boolean().default(false),
-});
+interface ExecuteRequestPayload {
+  toolName: string;
+  arguments: Record<string, unknown>;
+  allowMutations: boolean;
+}
+
+function parseExecutePayload(raw: unknown): ExecuteRequestPayload {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("Request body must be a JSON object.");
+  }
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.toolName !== "string" || !obj.toolName.trim()) {
+    throw new Error("toolName must be a non-empty string.");
+  }
+  let toolArgs: Record<string, unknown> = {};
+  if (obj.arguments !== undefined) {
+    if (!obj.arguments || typeof obj.arguments !== "object" || Array.isArray(obj.arguments)) {
+      throw new Error("arguments must be a JSON object.");
+    }
+    toolArgs = obj.arguments as Record<string, unknown>;
+  }
+  const allowMutations =
+    obj.allowMutations === undefined
+      ? false
+      : typeof obj.allowMutations === "boolean"
+        ? obj.allowMutations
+        : (() => {
+            throw new Error("allowMutations must be a boolean.");
+          })();
+
+  return {
+    toolName: obj.toolName.trim(),
+    arguments: toolArgs,
+    allowMutations,
+  };
+}
 
 function parseMcpSseOrJson(raw: string, contentType: string): unknown {
   if (contentType.includes("text/event-stream") || raw.startsWith("event:")) {
@@ -53,10 +83,10 @@ function parseMcpSseOrJson(raw: string, contentType: string): unknown {
  * and requires explicit `allowMutations: true` before invoking state-changing tools.
  */
 export async function POST(req: NextRequest) {
-  let parsedBody: z.infer<typeof executeSchema>;
+  let parsedBody: ExecuteRequestPayload;
   try {
     const raw = (await req.json()) as unknown;
-    parsedBody = executeSchema.parse(raw);
+    parsedBody = parseExecutePayload(raw);
   } catch (err) {
     return NextResponse.json(
       {

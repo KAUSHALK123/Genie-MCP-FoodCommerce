@@ -107,19 +107,19 @@ const MUTATION_TOOL_SET = new Set([
 ]);
 
 const SAMPLE_TOOL_ARGS: Record<string, Record<string, unknown>> = {
-  search_restaurants: { city: "Bengaluru", maxPriceRupees: 300, limit: 3 },
-  get_menu: { restaurantId: "R001", limit: 5 },
+  search_restaurants: { city: "Bengaluru", max_price_rupees: 300, limit: 3 },
+  get_menu: { restaurant_id: "R001", limit: 5 },
   get_user_profile: {},
   view_cart: {},
   get_order_history: { limit: 5 },
-  track_order: { orderId: "<ORDER_ID>" },
-  add_to_cart: { dishId: "D0001", quantity: 1 },
-  update_cart_item: { dishId: "D0001", quantity: 2 },
-  remove_from_cart: { dishId: "D0001" },
+  track_order: { order_id: "<ORDER_ID>" },
+  add_to_cart: { dish_id: "D0001", quantity: 1 },
+  update_cart_item: { dish_id: "D0001", quantity: 2 },
+  remove_from_cart: { dish_id: "D0001" },
   clear_cart: {},
   preview_order: {},
   place_order: { confirmation_id: "<CONFIRMATION_ID_FROM_PREVIEW>" },
-  cancel_order: { orderId: "<ORDER_ID>", reason: "Testing playground cancel" },
+  cancel_order: { order_id: "<ORDER_ID>", reason: "Testing playground cancel" },
 };
 
 interface EvalReportPayload {

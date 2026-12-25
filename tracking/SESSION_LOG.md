@@ -169,3 +169,24 @@
   - Added `X-Accel-Buffering: no` across all 3 Express SSE endpoints, `maxDuration = 120` & `force-dynamic` on `/api/backend/[...path]`, dynamic `NEXT_PUBLIC_API_BASE_URL` on `/mcp-docs`, hardened `run.bat`, and updated `.env.example`.
   - Audited production dependencies (`pnpm audit --prod` flagged 2 transitive `@prisma/client>prisma` advisories: `effect` ReDoS + unused `mysql2`).
   - Status: **READY FOR DEPLOYMENT** (pending user approval for external GitHub push & cloud deploy).
+
+
+---
+
+### Session 009 — Phase 7: Cloud Deployment (Railway + Vercel), Live Verification & Production Bug Fixes
+- **Date:** 2026-12-25
+- **Goal:** Deploy `apps/server` to Railway (`twiggy-server`) and `apps/web` to Vercel (`twiggy-genie`), fix any deployment-specific defects, run real external `/mcp` SDK verification (`14` steps) and live production Playwright browser checks, capture deployed screenshots, and update docs/checklists cleanly.
+- **Live URLs Deployed & Verified:**
+  - Frontend: `https://twiggy-genie-plum-eta.vercel.app` (`ssoProtection: off`)
+  - Backend & API: `https://twiggy-server-production.up.railway.app` (`/ready` `db: "connected"`)
+  - Public MCP: `https://twiggy-server-production.up.railway.app/mcp` (`14/14` external SDK verification passed)
+  - Public Evaluator: `POST https://twiggy-server-production.up.railway.app/api/eval/token`
+  - GitHub: `https://github.com/KAUSHALK123/Genie-MCP-FoodCommerce`
+- **Deployment Bugs Caught & Fixed:**
+  1. `apps/web/src/app/api/mcp-execute/route.ts` imported undeclared `"zod"` (blocked strict pnpm Vercel build) → replaced with zero-dependency strict runtime `parseExecutePayload()`.
+  2. Vercel enabled `ssoProtection` (`vercel_authentication`) by default on `.vercel.app` → disabled cleanly via `vercel project protection disable` so judges can access publicly.
+  3. `apps/web/src/app/mcp-docs/page.tsx` Playground `SAMPLE_TOOL_ARGS` used camelCase (`maxPriceRupees`, `restaurantId`) instead of snake_case MCP schemas → updated to snake_case (`max_price_rupees`, `restaurant_id`, `dish_id`, `order_id`).
+  4. HTTP/2 SSE stream teardown across Railway → Vercel proxy could stall waiting on `Connection: keep-alive` → removed hop-by-hop `Connection` header in `apps/web/src/app/api/backend/[...path]/route.ts` and cancelled reader immediately upon `done`/`error` in `streamChatSse` (`apps/web/src/lib/api.ts`).
+- **Verification Results:**
+  - External `@modelcontextprotocol/sdk` (`verify_public_mcp.mjs`): **`14/14` steps passed (`56,675 ms`)**.
+  - Production Playwright audit (`verify_public_web.mjs` + `verify_order_logout.mjs`): Verified landing (`1440px` & `375px`), `HttpOnly` cookie demo login, IST/Open-Meteo context banner, mocked Voice dictation UI, live Groq streaming (`openai/gpt-oss-120b`), MCP trace, cart sync, explicit approval, live SSE order tracking (`prod_07_order_tracking.png`), `/mcp-docs` live Playground, and 2-browser Group SSE checkout.

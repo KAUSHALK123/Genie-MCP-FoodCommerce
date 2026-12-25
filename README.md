@@ -2,7 +2,7 @@
 
 **Natural-Language Conversational Food Commerce + Authenticated Remote MCP Server**
 
-> **Project Status:** **READY FOR DEPLOYMENT** (Phases 0–6 complete & locally verified; awaiting explicit user approval for GitHub publication and Vercel + Railway/Render public deployment).
+> **Project Status:** **DEPLOYED & PUBLICLY VERIFIED** — Live on Vercel + Railway + Neon PostgreSQL. Ready for hackathon submission.
 
 ---
 
@@ -18,18 +18,16 @@
 
 ---
 
-## Live Links *(Pending Deployment Approval)*
+## Live Links (Verified Public Deployment)
 
 | Service | Status | Public URL |
 |---|---|---|
 | **GitHub Repository** | **Published** | [github.com/KAUSHALK123/Genie-MCP-FoodCommerce](https://github.com/KAUSHALK123/Genie-MCP-FoodCommerce) |
-| **Web Frontend (Vercel)** | *Pending Deploy* | Pending deployment (`apps/web`) |
-| **Commerce API & Genie Backend (Railway / Render)** | *Pending User Approval* | Pending deployment (`apps/server`) |
-| **Remote MCP Endpoint (`/mcp`)** | *Pending User Approval* | `https://<pending-backend-domain>/mcp` |
-| **Automated Evaluator Endpoint** | *Pending User Approval* | `POST https://<pending-backend-domain>/api/eval/token` |
+| **Web Frontend (Vercel)** | **Live & Verified** | [https://twiggy-genie-plum-eta.vercel.app](https://twiggy-genie-plum-eta.vercel.app) |
+| **Commerce API & Genie Backend (Railway)** | **Live & Verified** | [https://twiggy-server-production.up.railway.app](https://twiggy-server-production.up.railway.app) |
+| **Remote MCP Endpoint (`/mcp`)** | **Live & Verified (`13/13` tools)** | `https://twiggy-server-production.up.railway.app/mcp` |
+| **Automated Evaluator Endpoint** | **Live & Verified** | `POST https://twiggy-server-production.up.railway.app/api/eval/token` |
 | **Demo Walkthrough Script** | **Ready** | [demo/DEMO_SCRIPT.md](demo/DEMO_SCRIPT.md) |
-
-*(Per submission integrity rules, placeholder URLs are marked pending until live deployment is approved and verified.)*
 
 ---
 
@@ -78,17 +76,17 @@ For detailed diagrams and trust boundaries, see [ARCHITECTURE.md](ARCHITECTURE.m
 
 ---
 
-## Screenshots
+### Deployed Screenshots (`https://twiggy-genie-plum-eta.vercel.app`) & Local Captures
 
 | Screen | Capture |
 |---|---|
-| **Landing Page (`1440px` & `375px`)** | [Desktop](docs/screenshots/01_landing_desktop.png) · [Mobile](docs/screenshots/02_landing_mobile.png) |
-| **Genie Workspace & Live MCP Traces** | [Desktop Chat](docs/screenshots/03_genie_chat_desktop.png) · [Mobile Drawer](docs/screenshots/05_genie_mobile.png) |
-| **Voice Dictation & IST/Open-Meteo Context** | [Voice & Context](docs/screenshots/10_voice_context_chat.png) |
-| **Order Preview & Explicit Approval** | [Order Preview](docs/screenshots/04_order_preview_desktop.png) |
-| **Live SSE Order Tracking** | [Order Tracking](docs/screenshots/07_order_tracking.png) |
-| **Collaborative Group Ordering (2-Session SSE)** | [Group Ordering](docs/screenshots/08_group_ordering.png) |
-| **MCP Docs, Live Playground & Eval Dashboard** | [MCP Docs](docs/screenshots/06_mcp_docs.png) · [Playground & Evals](docs/screenshots/09_mcp_playground_evals.png) |
+| **Live Production Landing (`1440px` & `375px`)** | [Prod Desktop](docs/screenshots/prod_01_landing.png) · [Prod Mobile](docs/screenshots/prod_06_mobile.png) |
+| **Live Groq Streaming + MCP Traces + Cart Sync** | [Prod Live Chat](docs/screenshots/prod_02_chat_live_groq.png) · [Local Mobile Drawer](docs/screenshots/05_genie_mobile.png) |
+| **Live Order Preview & Explicit Approval** | [Prod Order Preview](docs/screenshots/prod_03_preview_order.png) |
+| **Live SSE Order Tracking (`PLACED → DELIVERED`)** | [Prod Order Tracker](docs/screenshots/prod_07_order_tracking.png) |
+| **Live 2-Browser Group Ordering SSE** | [Prod Group Room](docs/screenshots/prod_04_group_sse.png) |
+| **Live Interactive `/mcp` Playground & Eval Filters** | [Prod Playground](docs/screenshots/prod_05_mcp_playground.png) · [Eval Table](docs/screenshots/09_mcp_playground_evals.png) |
+| **Voice Dictation UI & IST/Open-Meteo Context** | [Local Voice & Context](docs/screenshots/10_voice_context_chat.png) |
 
 ---
 
@@ -133,11 +131,11 @@ pnpm test:e2e         # Isolated Playwright E2E runner (Server :4010, Web :3010,
 
 ### 1. Obtain an Isolated Evaluator Token
 ```bash
-curl -X POST http://localhost:4000/api/eval/token \
+curl -X POST https://twiggy-server-production.up.railway.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
 ```
-*(Replace `http://localhost:4000` with your deployed HTTPS backend domain once live.)*  
+*(Or use `http://localhost:4000/api/eval/token` when running locally.)*  
 Response:
 ```json
 {
@@ -151,7 +149,7 @@ Cursor supports Streamable HTTP remote servers natively:
 {
   "mcpServers": {
     "twiggy-genie": {
-      "url": "http://localhost:4000/mcp",
+      "url": "https://twiggy-server-production.up.railway.app/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_EVAL_TOKEN>"
       }
@@ -170,7 +168,7 @@ Classic local `claude_desktop_config.json` expects `stdio` commands; bridge to r
       "args": [
         "-y",
         "mcp-remote",
-        "http://localhost:4000/mcp",
+        "https://twiggy-server-production.up.railway.app/mcp",
         "--header",
         "Authorization:Bearer <YOUR_EVAL_TOKEN>"
       ]
@@ -183,7 +181,7 @@ Classic local `claude_desktop_config.json` expects `stdio` commands; bridge to r
 ```powershell
 npx @modelcontextprotocol/inspector
 ```
-Select **Streamable HTTP**, set URL to `http://localhost:4000/mcp` (both `localhost:6274` and `https://inspector.modelcontextprotocol.io` are supported in `MCP_ALLOWED_ORIGINS`), and pass `Authorization: Bearer <YOUR_EVAL_TOKEN>`.
+Select **Streamable HTTP**, set URL to `https://twiggy-server-production.up.railway.app/mcp` (both `localhost:6274` and `https://inspector.modelcontextprotocol.io` are supported in `MCP_ALLOWED_ORIGINS`), and pass `Authorization: Bearer <YOUR_EVAL_TOKEN>`.
 
 - **Mandatory Tools (`8`):** `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
 - **Supporting Tools (`5`):** `update_cart_item`, `remove_from_cart`, `clear_cart`, `get_user_profile`, `get_order_history`.
@@ -205,7 +203,9 @@ Verified directly against isolated `TEST_DATABASE_URL`, Streamable HTTP `/mcp`, 
 | **Agent Average / P50 / P95 Latency** | `3,223 ms` / `3,294 ms` / `5,430 ms` |
 | **Total Token Usage & Est. Cost (`40` Intents)** | `117,290` tokens (`0.95` tool calls/intent, `$0.062885` est.) |
 | **Automated Vitest Suite (`pnpm test`)** | **`52 / 52` passed** (`10` `@twiggy/shared` + `42` `@twiggy/server` across 10 files) |
-| **Playwright Full-Stack E2E (Non-LLM + Phase 6 Bonuses)** | **`6 / 6` passed (`59.4s`)** (`commerce-and-ui.spec.ts` + `phase6-bonuses.spec.ts`) |
+| **Playwright Full-Stack E2E (Local)** | **`6 / 6` passed (`1.0m`)** (`commerce-and-ui.spec.ts` + `phase6-bonuses.spec.ts`) |
+| **Live Public MCP Audit (`https://twiggy-server-production.up.railway.app/mcp`)** | **`14 / 14` steps passed (`56,675 ms`)** via external `@modelcontextprotocol/sdk` client |
+| **Live Public Production Browser Audit (`https://twiggy-genie-plum-eta.vercel.app`)** | **Passed** (Landing, mobile responsive, `HttpOnly` cookie demo login, IST/Open-Meteo context, Voice UI, live Groq streaming + MCP trace + cart sync + preview + order placement, `/mcp-docs` live Playground, 2-browser Group SSE, and live SSE order tracker) |
 
 ---
 
@@ -214,9 +214,9 @@ Verified directly against isolated `TEST_DATABASE_URL`, Streamable HTTP `/mcp`, 
 - **Zero Credential Exposure:** `.env` files are excluded from Git; BFF cookies keep user JWTs out of client JS; React markdown escapes HTML without `dangerouslySetInnerHTML`.
 - **Simulated Commerce Only:** No real money is charged and no physical couriers are dispatched (`OrderSimulator` uses timestamp transitions).
 - **Declared Metadata Allergen Scope:** Allergen checks validate declared ingredient arrays in `twiggy_genie_v1`; they do not guarantee real-world kitchen cross-contamination safety.
-- **Groq Free-Tier Quota:** `8,000` TPM / `200,000` daily TPD caps throttle sustained consecutive sweeps (`eval:hidden` and Phase 6 `live-groq-chat.spec.ts` re-runs require fresh quota or an optional `GEMINI_API_KEY`).
-- **Headless Browser Speech Mock Note:** Headless Playwright verified Voice UI controls using mocked `window.SpeechRecognition`; audio endpoint MIME/auth/size validation ran in `voice_hinglish.test.ts`.
-- **Public Cloud Deployment Pending:** Remote HTTPS `/mcp` verification awaits Phase 7 user deployment approval.
+- **Railway Trial / Groq Free-Tier Limits:** Railway Trial sleeps when inactive or expires when credits are exhausted; Groq `8,000` TPM / `200,000` daily TPD caps can throttle sustained burst sweeps (`eval:hidden`).
+- **Headless Browser Speech Mock Note:** Playwright verified Voice UI controls using mocked `window.SpeechRecognition`; audio endpoint MIME/auth/size validation ran in `voice_hinglish.test.ts`.
+- **Hosted `/mcp-docs` Saved Eval Report:** Reads local `evals/results/*.json` in full workspace builds; on standalone Vercel serverless bundles it degrades gracefully unless artifacts are bundled.
 
 ---
 

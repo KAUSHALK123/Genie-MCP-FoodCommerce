@@ -43,3 +43,8 @@ Thumbs.db
 *.swp
 *.swo
 .neon
+.vercel
+.railway
+
+.vercel
+.env*

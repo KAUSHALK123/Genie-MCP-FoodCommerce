@@ -349,9 +349,11 @@ export function GenieWorkspace({
                     : m,
                 ),
               );
+              setStreaming(false);
               void loadConversations();
               void refreshCart();
             } else if (eventType === "error") {
+              setStreaming(false);
               setChatError(String(payload.message ?? "Genie encountered an error."));
             }
           },

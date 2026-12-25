@@ -1,14 +1,12 @@
-# Next Session Handover — Executing Approved Public Deployment & Post-Deploy Verification
+# Submission Handover — Final Hackathon Checklist
 
-**Current Status:** All local Phase 7 code hardening, deployment manifests (`railway.toml`, `render.yaml`, `apps/web/vercel.json`), `README.md`, `demo/DEMO_SCRIPT.md`, `demo/INTERVIEW_QUICK_REVISION.md`, and `SUBMISSION_CHECKLIST.md` are **COMPLETE & VERIFIED**.  
-**Blocker / Gate:** Awaiting user approval for external GitHub publication, cloud deployment (Railway/Render + Vercel), and live post-deploy verification.
+**Current Status:** Phases 0–7 **COMPLETE & PUBLICLY VERIFIED** (`https://twiggy-genie-plum-eta.vercel.app` & `https://twiggy-server-production.up.railway.app/mcp`).
 
----
-
-## Execution Plan Once User Approves Deployment
-1. Push repository to the user's new public GitHub repository (`twiggy-genie`).
-2. Deploy `apps/server` to Railway (or Render) with production Neon credentials, `JWT_SECRET`, `GROQ_API_KEY`, `WEB_APP_URL`, and `MCP_ALLOWED_ORIGINS`.
-3. Verify `GET https://<backend>/ready`, `POST https://<backend>/api/eval/token`, and external official MCP client (`mcp.test` / Inspector) against `https://<backend>/mcp`.
-4. Deploy `apps/web` to Vercel (`Root Directory = apps/web`, `BACKEND_API_URL`, `NEXT_PUBLIC_API_BASE_URL`).
-5. Update `WEB_APP_URL` CORS allowlist to the final Vercel origin and execute Playwright + MCP smoke tests against the live public URLs (capturing real deployed screenshots).
-6. Update `README.md` live links & `SUBMISSION_CHECKLIST.md` with verified public evidence before final submission on Saturday, Dec 26, 2026.
+## Remaining User Actions Only
+1. Approve pushing the latest local deployment-doc commit (`README.md`, `prod_01..07_*.png`, deployment fixes) to `https://github.com/KAUSHALK123/Genie-MCP-FoodCommerce` (`git push origin main`). *(Remember: pushing to `main` also triggers Railway & Vercel sync.)*
+2. Record the demo walkthrough video using [`demo/DEMO_SCRIPT.md`](demo/DEMO_SCRIPT.md).
+3. Submit the official hackathon entry manually before Saturday, December 26, 2026 using:
+   - Live Website: `https://twiggy-genie-plum-eta.vercel.app`
+   - Public MCP Endpoint: `https://twiggy-server-production.up.railway.app/mcp`
+   - Evaluator Token Endpoint: `POST https://twiggy-server-production.up.railway.app/api/eval/token`
+   - Public GitHub Repo: `https://github.com/KAUSHALK123/Genie-MCP-FoodCommerce`

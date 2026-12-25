@@ -125,6 +125,7 @@ export async function streamChatSse(options: StreamChatSseOptions): Promise<void
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
 
+  let terminalEventSeen = false;
   const processBlock = (rawBlock: string) => {
     const trimmed = rawBlock.trim();
     if (!trimmed) return;
@@ -140,13 +141,17 @@ export async function streamChatSse(options: StreamChatSseOptions): Promise<void
     if (dataLines.length === 0) return;
     try {
       const payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
-      options.onEvent(String(payload.type ?? eventName), payload);
+      const resolvedType = String(payload.type ?? eventName);
+      options.onEvent(resolvedType, payload);
+      if (resolvedType === "done" || resolvedType === "error") {
+        terminalEventSeen = true;
+      }
     } catch {
       // Ignore malformed SSE comment/keepalive chunk
     }
   };
 
-  while (true) {
+  while (!terminalEventSeen) {
     const { value, done } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
@@ -157,6 +162,11 @@ export async function streamChatSse(options: StreamChatSseOptions): Promise<void
       buffer = buffer.slice(sepIndex + 2);
       processBlock(completeBlock);
     }
+  }
+
+  if (terminalEventSeen) {
+    void reader.cancel().catch(() => undefined);
+    return;
   }
 
   buffer += decoder.decode();
