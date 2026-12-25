@@ -22,7 +22,8 @@
 
 | Service | Status | Public URL |
 |---|---|---|
-| **Web Frontend (Vercel)** | *Pending User Approval* | Pending deployment (`apps/web`) |
+| **GitHub Repository** | **Published** | [github.com/KAUSHALK123/Genie-MCP-FoodCommerce](https://github.com/KAUSHALK123/Genie-MCP-FoodCommerce) |
+| **Web Frontend (Vercel)** | *Pending Deploy* | Pending deployment (`apps/web`) |
 | **Commerce API & Genie Backend (Railway / Render)** | *Pending User Approval* | Pending deployment (`apps/server`) |
 | **Remote MCP Endpoint (`/mcp`)** | *Pending User Approval* | `https://<pending-backend-domain>/mcp` |
 | **Automated Evaluator Endpoint** | *Pending User Approval* | `POST https://<pending-backend-domain>/api/eval/token` |

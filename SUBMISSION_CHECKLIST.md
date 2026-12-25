@@ -8,7 +8,7 @@
 
 | # | Requirement | Evidence / Location | Status |
 |---|---|---|---|
-| 1 | Public GitHub repository (`twiggy-genie`, created post-unlock) | Local repo verified clean (`main`, zero secrets in history/tracked files); awaiting approval to create & `git push` | **PENDING** (Awaiting Approval) |
+| 1 | Public GitHub repository (`Genie-MCP-FoodCommerce`) | Clean repo pushed to `https://github.com/KAUSHALK123/Genie-MCP-FoodCommerce` (`main`, zero secrets in history/tracked files) | **COMPLETE** |
 | 2 | Live publicly accessible Frontend URL (Vercel) | `apps/web/vercel.json`, `next.config.ts`, `maxDuration = 120` ready; awaiting deploy approval | **PENDING** (Awaiting Approval) |
 | 3 | Live publicly accessible Backend URL (Railway / Render) | `railway.toml`, `render.yaml`, `/health`, `/ready` ready; awaiting deploy approval | **PENDING** (Awaiting Approval) |
 | 4 | Live Public Remote MCP Endpoint (`https://<backend>/mcp`) | Local `/mcp` verified (`13/13` tools + Inspector CLI + `mcp.test.ts` 5/5); public URL verification awaits deploy | **PENDING** (Awaiting Approval) |
