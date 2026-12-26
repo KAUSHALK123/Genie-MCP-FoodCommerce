@@ -43,7 +43,7 @@ flowchart LR
   Agent -.->|"Weather Heuristic (15m cache)"| Weather["Open-Meteo API"]
 ```
 
-For detailed component boundaries and invariants, see [ARCHITECTURE.md](ARCHITECTURE.md).
+For detailed component boundaries, trust models, and diagrams, see [ARCHITECTURE.md](ARCHITECTURE.md) and [prd/05_SYSTEM_ARCHITECTURE.md](prd/05_SYSTEM_ARCHITECTURE.md).
 
 ---
 
@@ -221,6 +221,6 @@ Verified directly against isolated `TEST_DATABASE_URL`, Streamable HTTP `/mcp`, 
 
 ## Documentation Index
 
-- **Architecture Overview:** [ARCHITECTURE.md](ARCHITECTURE.md)
-- **Evaluation Methodology & Failure Log:** [evals/README.md](evals/README.md), [evals/FAILURE_LOG.md](evals/FAILURE_LOG.md)
+- **Architecture & System Specs:** [ARCHITECTURE.md](ARCHITECTURE.md), [prd/02_FIXED_REQUIREMENTS.md](prd/02_FIXED_REQUIREMENTS.md), [prd/05_SYSTEM_ARCHITECTURE.md](prd/05_SYSTEM_ARCHITECTURE.md), [prd/06_DATABASE_DESIGN.md](prd/06_DATABASE_DESIGN.md), [prd/07_MCP_CONTRACT.md](prd/07_MCP_CONTRACT.md), [prd/09_SECURITY_GUARDRAILS.md](prd/09_SECURITY_GUARDRAILS.md), [prd/15_API_CONTRACT.md](prd/15_API_CONTRACT.md), [prd/16_DEPLOYMENT_PLAN.md](prd/16_DEPLOYMENT_PLAN.md)
+- **Evaluation Methodology & Failure Log:** [evals/README.md](evals/README.md), [evals/FAILURE_LOG.md](evals/FAILURE_LOG.md), [prd/10_EVALUATION_STRATEGY.md](prd/10_EVALUATION_STRATEGY.md)
 - **Dataset Notice:** [data/twiggy_genie_v1/README.md](data/twiggy_genie_v1/README.md)
