@@ -27,7 +27,6 @@
 | **Commerce API & Genie Backend (Railway)** | **Live & Verified** | [https://twiggy-server-production.up.railway.app](https://twiggy-server-production.up.railway.app) |
 | **Remote MCP Endpoint (`/mcp`)** | **Live & Verified (`13/13` tools)** | `https://twiggy-server-production.up.railway.app/mcp` |
 | **Automated Evaluator Endpoint** | **Live & Verified** | `POST https://twiggy-server-production.up.railway.app/api/eval/token` |
-| **Demo Walkthrough Script** | **Ready** | [demo/DEMO_SCRIPT.md](demo/DEMO_SCRIPT.md) |
 
 ---
 
@@ -44,7 +43,7 @@ flowchart LR
   Agent -.->|"Weather Heuristic (15m cache)"| Weather["Open-Meteo API"]
 ```
 
-For detailed diagrams and trust boundaries, see [ARCHITECTURE.md](ARCHITECTURE.md) and [prd/05_SYSTEM_ARCHITECTURE.md](prd/05_SYSTEM_ARCHITECTURE.md).
+For detailed component boundaries and invariants, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -191,7 +190,7 @@ Select **Streamable HTTP**, set URL to `https://twiggy-server-production.up.rail
 
 ## Evaluation & Test Results
 
-Verified directly against isolated `TEST_DATABASE_URL`, Streamable HTTP `/mcp`, and live Groq (see [evals/README.md](evals/README.md), [evals/FAILURE_LOG.md](evals/FAILURE_LOG.md), and `production_audit/`):
+Verified directly against isolated `TEST_DATABASE_URL`, Streamable HTTP `/mcp`, and live Groq (see [evals/README.md](evals/README.md) and [evals/FAILURE_LOG.md](evals/FAILURE_LOG.md)):
 
 | Metric | Observed Measurement |
 |---|---:|
@@ -222,6 +221,6 @@ Verified directly against isolated `TEST_DATABASE_URL`, Streamable HTTP `/mcp`, 
 
 ## Documentation Index
 
-- **Requirements & Specs:** [prd/02_FIXED_REQUIREMENTS.md](prd/02_FIXED_REQUIREMENTS.md), [prd/03_FEATURES.md](prd/03_FEATURES.md), [prd/07_MCP_CONTRACT.md](prd/07_MCP_CONTRACT.md), [prd/15_API_CONTRACT.md](prd/15_API_CONTRACT.md), [prd/16_DEPLOYMENT_PLAN.md](prd/16_DEPLOYMENT_PLAN.md)
-- **Audits & Evals:** [production_audit/01_REQUIREMENTS_AUDIT.md](production_audit/01_REQUIREMENTS_AUDIT.md), [production_audit/08_FINAL_SCORECARD.md](production_audit/08_FINAL_SCORECARD.md), [evals/FAILURE_LOG.md](evals/FAILURE_LOG.md)
-- **Demo, Checklist & Learning:** [demo/DEMO_SCRIPT.md](demo/DEMO_SCRIPT.md), [demo/INTERVIEW_QUICK_REVISION.md](demo/INTERVIEW_QUICK_REVISION.md), [tracking/INTERVIEW_PREP.md](tracking/INTERVIEW_PREP.md), [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md)
+- **Architecture Overview:** [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Evaluation Methodology & Failure Log:** [evals/README.md](evals/README.md), [evals/FAILURE_LOG.md](evals/FAILURE_LOG.md)
+- **Dataset Notice:** [data/twiggy_genie_v1/README.md](data/twiggy_genie_v1/README.md)

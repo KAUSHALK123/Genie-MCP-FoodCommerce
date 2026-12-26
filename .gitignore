@@ -45,6 +45,7 @@ Thumbs.db
 .neon
 .vercel
 .railway
+.private_notes/
 
 .vercel
 .env*

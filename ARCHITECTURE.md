@@ -1,6 +1,6 @@
 # Architecture Summary — Twiggy Genie
 
-This file summarizes the high-level architecture of Twiggy Genie. Full specifications and all 12 Mermaid diagrams live in [prd/05_SYSTEM_ARCHITECTURE.md](prd/05_SYSTEM_ARCHITECTURE.md).
+This file summarizes the production architecture of Twiggy Genie across its Next.js frontend, Express REST + Streamable HTTP `/mcp` server, Genie AI agent, and Neon PostgreSQL database.
 
 ---
 
